@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Shippers Loading</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border: none;
+            background: #007bff;
+            color: white;
+            border-radius: 4px;
+        }
+        .btn:hover {
+            background: #0056b3;
+        }
+        #console {
+            background: #000;
+            color: #0f0;
+            padding: 15px;
+            border-radius: 4px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            margin: 20px 0;
+        }
+        #result {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+        .loading {
+            display: none;
+            color: orange;
+            font-weight: bold;
+        }
+        .loading.active {
+            display: inline;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Debug Shippers Loading</h1>
+    
+    <div>
+        <button class="btn" onclick="checkToken()">1️⃣ Check Token</button>
+        <button class="btn" onclick="testAPI()">2️⃣ Test API Direct</button>
+        <button class="btn" onclick="clearConsole()">🧹 Clear</button>
+        <span class="loading" id="loading">⏳ Loading...</span>
+    </div>
+
+    <div id="console"></div>
+    <div id="result"></div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api';
+        
+        function log(message, color = '#0f0') {
+            const console = document.getElementById('console');
+            const time = new Date().toLocaleTimeString();
+            console.innerHTML += `<div style="color: ${color}">[${time}] ${message}</div>`;
+            console.scrollTop = console.scrollHeight;
+        }
+        
+        function clearConsole() {
+            document.getElementById('console').innerHTML = '';
+            document.getElementById('result').textContent = '';
+        }
+        
+        function showLoading() {
+            document.getElementById('loading').classList.add('active');
+        }
+        
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('active');
+        }
+        
+        function checkToken() {
+            log('=== Checking Token ===', '#fff');
+            const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+            
+            if (token) {
+                log('✅ Token found', '#0f0');
+                log('Token (first 50 chars): ' + token.substring(0, 50) + '...', '#fff');
+            } else {
+                log('❌ No token found!', '#f00');
+                log('Please login first at login.html', '#ff0');
+            }
+        }
+        
+        async function testAPI() {
+            clearConsole();
+            log('=== Testing Shippers API ===', '#fff');
+            showLoading();
+            
+            try {
+                // Step 1: Check token
+                const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+                if (!token) {
+                    log('❌ No token found! Please login first.', '#f00');
+                    hideLoading();
+                    return;
+                }
+                log('✅ Token exists', '#0f0');
+                
+                // Step 2: Make API call
+                log('🔄 Making API call to: ' + API_BASE_URL + '/admin/shippers', '#fff');
+                
+                const response = await fetch(API_BASE_URL + '/admin/shippers', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                log('📥 Response received', '#0f0');
+                log('Status: ' + response.status + ' ' + response.statusText, '#fff');
+                log('OK: ' + response.ok, '#fff');
+                
+                // Step 3: Parse response
+                const data = await response.json();
+                log('📦 Data parsed', '#0f0');
+                log('Status: ' + data.status, '#fff');
+                
+                // Step 4: Check data structure
+                if (data.status === 'success') {
+                    log('✅ API call successful!', '#0f0');
+                    log('Data type: ' + typeof data.data, '#fff');
+                    log('Is array: ' + Array.isArray(data.data), '#fff');
+                    
+                    if (Array.isArray(data.data)) {
+                        log('Array length: ' + data.data.length, '#fff');
+                        log('✅ Data is valid array!', '#0f0');
+                        
+                        // Display result
+                        document.getElementById('result').textContent = JSON.stringify(data, null, 2);
+                        
+                        if (data.data.length > 0) {
+                            log('First shipper:', '#fff');
+                            log(JSON.stringify(data.data[0], null, 2), '#ff0');
+                        }
+                    } else {
+                        log('❌ Data is not an array!', '#f00');
+                        log('Data value: ' + JSON.stringify(data.data), '#ff0');
+                    }
+                } else {
+                    log('❌ API returned error status', '#f00');
+                    log('Message: ' + (data.message || 'Unknown error'), '#ff0');
+                }
+                
+            } catch (error) {
+                log('❌ Error occurred!', '#f00');
+                log('Error: ' + error.message, '#ff0');
+                log('Stack: ' + error.stack, '#888');
+            } finally {
+                hideLoading();
+                log('=== Test Complete ===', '#fff');
+            }
+        }
+        
+        // Auto-check token on load
+        window.addEventListener('load', () => {
+            log('Page loaded. Ready to test.', '#0ff');
+            checkToken();
+        });
+    </script>
+</body>
+</html>

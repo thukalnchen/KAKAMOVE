@@ -1,0 +1,384 @@
+{
+  "@@locale": "vi",
+  "@@last_modified": "2025-11-25T00:00:00.000Z",
+  
+  "appName": "Lalamove",
+  "@appName": {"description": "Tên ứng dụng"},
+  
+  "welcomeMessage": "Giao hàng nhanh - An toàn - Tiện lợi",
+  "@welcomeMessage": {"description": "Thông điệp chào mừng"},
+  
+  "login": "Đăng nhập",
+  "@login": {"description": "Nút đăng nhập"},
+  
+  "register": "Đăng ký",
+  "@register": {"description": "Nút đăng ký"},
+  
+  "logout": "Đăng xuất",
+  "@logout": {"description": "Nút đăng xuất"},
+  
+  "email": "Email",
+  "@email": {"description": "Label email"},
+  
+  "emailHint": "Nhập email của bạn",
+  "@emailHint": {"description": "Gợi ý email"},
+  
+  "password": "Mật khẩu",
+  "@password": {"description": "Label mật khẩu"},
+  
+  "passwordHint": "Nhập mật khẩu",
+  "@passwordHint": {"description": "Gợi ý mật khẩu"},
+  
+  "confirmPassword": "Xác nhận mật khẩu",
+  "@confirmPassword": {"description": "Label xác nhận mật khẩu"},
+  
+  "fullName": "Họ và tên",
+  "@fullName": {"description": "Label họ tên"},
+  
+  "fullNameHint": "Nhập họ và tên",
+  "@fullNameHint": {"description": "Gợi ý họ tên"},
+  
+  "phone": "Số điện thoại",
+  "@phone": {"description": "Label số điện thoại"},
+  
+  "phoneHint": "Nhập số điện thoại",
+  "@phoneHint": {"description": "Gợi ý số điện thoại"},
+  
+  "address": "Địa chỉ",
+  "@address": {"description": "Label địa chỉ"},
+  
+  "addressHint": "Nhập địa chỉ",
+  "@addressHint": {"description": "Gợi ý địa chỉ"},
+  
+  "forgotPassword": "Quên mật khẩu?",
+  "@forgotPassword": {"description": "Link quên mật khẩu"},
+  
+  "noAccount": "Chưa có tài khoản?",
+  "@noAccount": {"description": "Chưa có tài khoản"},
+  
+  "hasAccount": "Đã có tài khoản?",
+  "@hasAccount": {"description": "Đã có tài khoản"},
+  
+  "createOrder": "Tạo đơn giao hàng",
+  "@createOrder": {"description": "Nút tạo đơn"},
+  
+  "myOrders": "Đơn hàng của tôi",
+  "@myOrders": {"description": "Menu đơn hàng"},
+  
+  "tracking": "Theo dõi đơn hàng",
+  "@tracking": {"description": "Menu theo dõi"},
+  
+  "profile": "Hồ sơ",
+  "@profile": {"description": "Menu hồ sơ"},
+  
+  "notifications": "Thông báo",
+  "@notifications": {"description": "Menu thông báo"},
+  
+  "settings": "Cài đặt",
+  "@settings": {"description": "Menu cài đặt"},
+  
+  "language": "Ngôn ngữ",
+  "@language": {"description": "Cài đặt ngôn ngữ"},
+  
+  "selectLanguage": "Chọn ngôn ngữ",
+  "@selectLanguage": {"description": "Tiêu đề chọn ngôn ngữ"},
+  
+  "vietnamese": "Tiếng Việt",
+  "@vietnamese": {"description": "Tiếng Việt"},
+  
+  "english": "Tiếng Anh",
+  "@english": {"description": "Tiếng Anh"},
+  
+  "home": "Trang chủ",
+  "@home": {"description": "Trang chủ"},
+  
+  "orderNumber": "Mã đơn hàng",
+  "@orderNumber": {"description": "Mã đơn hàng"},
+  
+  "orderStatus": "Trạng thái đơn hàng",
+  "@orderStatus": {"description": "Trạng thái đơn"},
+  
+  "deliveryStatus": "Trạng thái giao hàng",
+  "@deliveryStatus": {"description": "Trạng thái giao"},
+  
+  "orderDate": "Ngày tạo đơn",
+  "@orderDate": {"description": "Ngày tạo"},
+  
+  "pickupAddress": "Địa chỉ lấy hàng",
+  "@pickupAddress": {"description": "Địa chỉ lấy"},
+  
+  "deliveryAddress": "Địa chỉ giao hàng",
+  "@deliveryAddress": {"description": "Địa chỉ giao"},
+  
+  "recipientPhone": "Số điện thoại người nhận",
+  "@recipientPhone": {"description": "SĐT người nhận"},
+  
+  "senderPhone": "Số điện thoại người gửi",
+  "@senderPhone": {"description": "SĐT người gửi"},
+  
+  "notes": "Ghi chú",
+  "@notes": {"description": "Ghi chú"},
+  
+  "notesHint": "Nhập ghi chú (tùy chọn)",
+  "@notesHint": {"description": "Gợi ý ghi chú"},
+  
+  "packages": "Kiện hàng",
+  "@packages": {"description": "Kiện hàng"},
+  
+  "quantity": "Số lượng",
+  "@quantity": {"description": "Số lượng"},
+  
+  "weight": "Khối lượng",
+  "@weight": {"description": "Khối lượng"},
+  
+  "price": "Giá",
+  "@price": {"description": "Giá"},
+  
+  "subtotal": "Tạm tính",
+  "@subtotal": {"description": "Tạm tính"},
+  
+  "deliveryFee": "Phí giao hàng",
+  "@deliveryFee": {"description": "Phí giao"},
+  
+  "total": "Tổng cộng",
+  "@total": {"description": "Tổng cộng"},
+  
+  "addPackage": "Thêm kiện hàng",
+  "@addPackage": {"description": "Thêm kiện"},
+  
+  "vehicleType": "Loại xe",
+  "@vehicleType": {"description": "Loại xe"},
+  
+  "distance": "Khoảng cách",
+  "@distance": {"description": "Khoảng cách"},
+  
+  "estimatedTime": "Thời gian dự kiến",
+  "@estimatedTime": {"description": "Thời gian dự kiến"},
+  
+  "driverInfo": "Thông tin tài xế",
+  "@driverInfo": {"description": "TT tài xế"},
+  
+  "driverName": "Tên tài xế",
+  "@driverName": {"description": "Tên tài xế"},
+  
+  "driverPhone": "SĐT tài xế",
+  "@driverPhone": {"description": "SĐT tài xế"},
+  
+  "vehicleNumber": "Biển số xe",
+  "@vehicleNumber": {"description": "Biển số"},
+  
+  "realTimeTracking": "Theo dõi thời gian thực",
+  "@realTimeTracking": {"description": "Theo dõi realtime"},
+  
+  "currentLocation": "Vị trí hiện tại",
+  "@currentLocation": {"description": "Vị trí hiện tại"},
+  
+  "loading": "Đang tải...",
+  "@loading": {"description": "Loading"},
+  
+  "error": "Lỗi",
+  "@error": {"description": "Lỗi"},
+  
+  "success": "Thành công",
+  "@success": {"description": "Thành công"},
+  
+  "retry": "Thử lại",
+  "@retry": {"description": "Thử lại"},
+  
+  "cancel": "Hủy",
+  "@cancel": {"description": "Hủy"},
+  
+  "confirm": "Xác nhận",
+  "@confirm": {"description": "Xác nhận"},
+  
+  "save": "Lưu",
+  "@save": {"description": "Lưu"},
+  
+  "edit": "Chỉnh sửa",
+  "@edit": {"description": "Chỉnh sửa"},
+  
+  "delete": "Xóa",
+  "@delete": {"description": "Xóa"},
+  
+  "view": "Xem",
+  "@view": {"description": "Xem"},
+  
+  "back": "Quay lại",
+  "@back": {"description": "Quay lại"},
+  
+  "next": "Tiếp theo",
+  "@next": {"description": "Tiếp theo"},
+  
+  "finish": "Hoàn thành",
+  "@finish": {"description": "Hoàn thành"},
+  
+  "refresh": "Làm mới",
+  "@refresh": {"description": "Làm mới"},
+  
+  "search": "Tìm kiếm",
+  "@search": {"description": "Tìm kiếm"},
+  
+  "filter": "Lọc",
+  "@filter": {"description": "Lọc"},
+  
+  "sort": "Sắp xếp",
+  "@sort": {"description": "Sắp xếp"},
+  
+  "all": "Tất cả",
+  "@all": {"description": "Tất cả"},
+  
+  "pending": "Chờ xử lý",
+  "@pending": {"description": "Trạng thái chờ"},
+  
+  "processing": "Đang xử lý",
+  "@processing": {"description": "Trạng thái xử lý"},
+  
+  "shipped": "Đang giao",
+  "@shipped": {"description": "Trạng thái đang giao"},
+  
+  "delivered": "Đã giao",
+  "@delivered": {"description": "Trạng thái đã giao"},
+  
+  "cancelled": "Đã hủy",
+  "@cancelled": {"description": "Trạng thái đã hủy"},
+  
+  "noOrders": "Không có đơn hàng nào",
+  "@noOrders": {"description": "Không có đơn"},
+  
+  "noNotifications": "Không có thông báo",
+  "@noNotifications": {"description": "Không có thông báo"},
+  
+  "orderCreatedSuccess": "Đơn hàng đã được tạo thành công!",
+  "@orderCreatedSuccess": {"description": "Thông báo tạo đơn thành công"},
+  
+  "orderCancelledSuccess": "Đơn hàng đã được hủy",
+  "@orderCancelledSuccess": {"description": "Thông báo hủy đơn thành công"},
+  
+  "loginSuccess": "Đăng nhập thành công!",
+  "@loginSuccess": {"description": "Thông báo đăng nhập thành công"},
+  
+  "loginFailed": "Đăng nhập thất bại",
+  "@loginFailed": {"description": "Thông báo đăng nhập thất bại"},
+  
+  "registerSuccess": "Đăng ký thành công!",
+  "@registerSuccess": {"description": "Thông báo đăng ký thành công"},
+  
+  "registerFailed": "Đăng ký thất bại",
+  "@registerFailed": {"description": "Thông báo đăng ký thất bại"},
+  
+  "connectionError": "Lỗi kết nối",
+  "@connectionError": {"description": "Lỗi kết nối"},
+  
+  "tryAgain": "Vui lòng thử lại",
+  "@tryAgain": {"description": "Thử lại"},
+  
+  "emailRequired": "Email không được để trống",
+  "@emailRequired": {"description": "Yêu cầu email"},
+  
+  "emailInvalid": "Email không hợp lệ",
+  "@emailInvalid": {"description": "Email không hợp lệ"},
+  
+  "passwordRequired": "Mật khẩu không được để trống",
+  "@passwordRequired": {"description": "Yêu cầu mật khẩu"},
+  
+  "passwordTooShort": "Mật khẩu phải có ít nhất 6 ký tự",
+  "@passwordTooShort": {"description": "Mật khẩu quá ngắn"},
+  
+  "phoneRequired": "Số điện thoại không được để trống",
+  "@phoneRequired": {"description": "Yêu cầu SĐT"},
+  
+  "phoneInvalid": "Số điện thoại không hợp lệ",
+  "@phoneInvalid": {"description": "SĐT không hợp lệ"},
+  
+  "addressRequired": "Địa chỉ không được để trống",
+  "@addressRequired": {"description": "Yêu cầu địa chỉ"},
+  
+  "hello": "Xin chào, {name}!",
+  "@hello": {
+    "description": "Lời chào với tên",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Khang"
+      }
+    }
+  },
+  
+  "orderCount": "{count, plural, =0{Không có đơn hàng} =1{1 đơn hàng} other{{count} đơn hàng}}",
+  "@orderCount": {
+    "description": "Số lượng đơn hàng",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  
+  "priceFormat": "{amount} đ",
+  "@priceFormat": {
+    "description": "Định dạng giá",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  
+  "distanceFormat": "{km} km",
+  "@distanceFormat": {
+    "description": "Định dạng khoảng cách",
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  
+  "warehouse": "Kho hàng",
+  "@warehouse": {"description": "Kho hàng"},
+  
+  "scanQR": "Quét QR",
+  "@scanQR": {"description": "Quét QR code"},
+  
+  "complaints": "Khiếu nại",
+  "@complaints": {"description": "Khiếu nại"},
+  
+  "createComplaint": "Tạo khiếu nại",
+  "@createComplaint": {"description": "Tạo khiếu nại mới"},
+  
+  "support": "Hỗ trợ",
+  "@support": {"description": "Hỗ trợ"},
+  
+  "chatbot": "Trợ lý ảo",
+  "@chatbot": {"description": "Chatbot hỗ trợ"},
+  
+  "biometricLogin": "Đăng nhập sinh trắc học",
+  "@biometricLogin": {"description": "Đăng nhập bằng sinh trắc học"},
+  
+  "enableBiometric": "Bật đăng nhập sinh trắc học",
+  "@enableBiometric": {"description": "Bật sinh trắc học"},
+  
+  "darkMode": "Chế độ tối",
+  "@darkMode": {"description": "Chế độ tối"},
+  
+  "lightMode": "Chế độ sáng",
+  "@lightMode": {"description": "Chế độ sáng"},
+  
+  "version": "Phiên bản",
+  "@version": {"description": "Phiên bản app"},
+  
+  "aboutUs": "Về chúng tôi",
+  "@aboutUs": {"description": "Giới thiệu"},
+  
+  "privacyPolicy": "Chính sách bảo mật",
+  "@privacyPolicy": {"description": "Chính sách"},
+  
+  "termsOfService": "Điều khoản sử dụng",
+  "@termsOfService": {"description": "Điều khoản"},
+  
+  "contactUs": "Liên hệ",
+  "@contactUs": {"description": "Liên hệ"},
+  
+  "hotline": "Hotline",
+  "@hotline": {"description": "Hotline"}
+}

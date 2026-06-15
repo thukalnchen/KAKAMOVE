@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Shippers API</title>
+</head>
+<body>
+    <h1>Test Shippers API</h1>
+    <button onclick="testAPI()">Test API</button>
+    <pre id="result"></pre>
+
+    <script>
+        async function testAPI() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Loading...';
+            
+            try {
+                // Get token from localStorage (admin should be logged in)
+                const token = localStorage.getItem('adminToken');
+                console.log('Token:', token);
+                
+                const response = await fetch('http://localhost:3000/api/admin/shippers', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+                
+                // Check if data is array
+                if (data.status === 'success') {
+                    console.log('Data type:', typeof data.data);
+                    console.log('Is array:', Array.isArray(data.data));
+                    console.log('Data length:', data.data ? data.data.length : 'N/A');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
