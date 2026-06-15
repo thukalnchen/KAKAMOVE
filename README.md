@@ -5,10 +5,9 @@
 
 | No. | Name | Account | Roles | Date Start | Date End |
 |-----|------|---------|-------|------------|----------|
-| 1 | Trần Trọng Khang | https://github.com/thukalnchen | Scrum Master | 11/9/2025 | 19/11/2025 |
-| 2 | Lê Quang Khải | https://github.com/QuangKhai117 | Product Owner | 11/9/2025 | 19/11/2025 |
-| 3 | Giản Duy Khanh | https://github.com/GianDuyKhanh | Dev | 11/9/2025 | 19/11/2025 |
-| 4 | Văn Ngọc Kha | https://github.com/kha004 | Dev | 11/9/2025 | 19/11/2025 |
+| 1 | Trần Trọng Khang | https://github.com/thukalnchen | Scrum Master - Dev | 11/9/2025 | 19/11/2025 |
+| 2 | Giản Duy Khanh | https://github.com/GianDuyKhanh | Dev | 11/9/2025 | 19/11/2025 |
+
 
 ## Cấu trúc dự án
 
