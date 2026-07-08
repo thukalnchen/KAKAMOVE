@@ -47,3 +47,6 @@ dev_dependencies:
 flutter:
   # generate: true  # Uncomment when using flutter_localizations from SDK
   uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/images/vehicles/

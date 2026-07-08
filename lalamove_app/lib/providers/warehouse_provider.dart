@@ -37,7 +37,7 @@ class WarehouseProvider with ChangeNotifier {
       print('📥 loadOrders: Response received');
       print('   Success: ${response['success']}');
 
-      if (response['success']) {
+      if (response['success'] == true) {
         final List<dynamic> ordersData = response['orders'] ?? [];
         print('📦 loadOrders: Total orders: ${ordersData.length}');
         
@@ -81,7 +81,7 @@ class WarehouseProvider with ChangeNotifier {
       final response = await _apiService.searchOrderByCode(token, orderCode);
 
       _isLoading = false;
-      if (response['success']) {
+      if (response['success'] == true) {
         _currentOrder = Order.fromJson(response['order']);
         notifyListeners();
         return _currentOrder;
@@ -124,7 +124,7 @@ class WarehouseProvider with ChangeNotifier {
       );
 
       _isLoading = false;
-      if (response['success']) {
+      if (response['success'] == true) {
         // Update order in lists
         final updatedOrder = Order.fromJson(response['order']);
         _pendingOrders.removeWhere((o) => o.id == orderId);
@@ -165,7 +165,7 @@ class WarehouseProvider with ChangeNotifier {
       );
 
       _isLoading = false;
-      if (response['success']) {
+      if (response['success'] == true) {
         final updatedOrder = Order.fromJson(response['order']);
         _receivedOrders.removeWhere((o) => o.id == orderId);
         _classifiedOrders.add(updatedOrder);
@@ -255,7 +255,7 @@ class WarehouseProvider with ChangeNotifier {
       );
 
       _isLoading = false;
-      if (response['success']) {
+      if (response['success'] == true) {
         final updatedOrder = Order.fromJson(response['order']);
         
         // Update order in appropriate list

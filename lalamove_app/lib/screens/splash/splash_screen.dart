@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
@@ -6,6 +8,7 @@ import '../../utils/constants.dart';
 import '../auth/login_screen.dart';
 import '../customer/home/home_screen.dart' as customer_home;
 import '../intake/home/home_screen.dart' as intake_home;
+import '../admin/admin_management_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -14,158 +17,208 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  static const Duration _splashDuration = Duration(seconds: 2);
+  static const _splashAsset = 'assets/images/splash_illustration.png';
+
+  late final AnimationController _controller;
+  late final Animation<double> _imageScale;
+  late final Animation<double> _imageOpacity;
+
   @override
   void initState() {
     super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    _imageScale = Tween<double>(begin: 0.96, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+
+    _imageOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    );
+
+    _controller.forward();
     _initializeApp();
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   Future<void> _initializeApp() async {
-    print('🚀 Initializing app...');
-    
-    // Load saved auth data
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    await authProvider.loadAuthData();
-    
-    // Wait for splash screen animation
-    await Future.delayed(const Duration(seconds: 2));
-    
+
+    // Splash tối thiểu 2s; chờ auth local xong (thường < 100ms).
+    await Future.wait([
+      authProvider.loadAuthData(),
+      Future.delayed(_splashDuration),
+    ]);
+
     if (!mounted) return;
-    
-    // Navigate based on authentication and role
+
     if (authProvider.isAuthenticated && authProvider.user != null) {
-      final user = authProvider.user!;
-      print('✅ User authenticated: ${user.email} (${user.role})');
-      
-      // Initialize push notifications
-      try {
-        final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
-        await notificationProvider.initializeNotifications();
-        print('✅ Push notifications initialized');
-      } catch (e) {
-        print('⚠️ Failed to initialize notifications: $e');
-      }
-      
-      // Navigate based on role
-      _navigateToRoleScreen(user.role);
+      // Không chặn navigation — socket/API notification có thể chậm vài giây.
+      unawaited(_initNotificationsInBackground());
+      _navigateToRoleScreen(authProvider.user!.role);
     } else {
-      print('❌ No authenticated user, navigating to login...');
       _navigateToLogin();
     }
   }
 
+  Future<void> _initNotificationsInBackground() async {
+    try {
+      final notificationProvider =
+          Provider.of<NotificationProvider>(context, listen: false);
+      await notificationProvider
+          .initializeNotifications()
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
   void _navigateToRoleScreen(String role) {
     Widget targetScreen;
-    
+
     switch (role) {
       case UserRole.customer:
-        print('📱 Navigating to Customer Home...');
         targetScreen = const customer_home.HomeScreen();
         break;
-      
       case UserRole.intakeStaff:
-        print('📦 Navigating to Intake Home...');
         targetScreen = const intake_home.HomeScreen();
         break;
-      
       case UserRole.driver:
-        print('🚗 Navigating to Driver Home...');
-        // TODO: Create driver home screen
-        targetScreen = const LoginScreen(); // Temporary
+        targetScreen = const LoginScreen();
         break;
-      
       case UserRole.admin:
-        print('👑 Navigating to Admin Dashboard...');
-        // TODO: Create admin dashboard
-        targetScreen = const LoginScreen(); // Temporary
+        targetScreen = const AdminManagementScreen();
         break;
-      
       default:
-        print('⚠️ Unknown role: $role, navigating to login...');
         targetScreen = const LoginScreen();
     }
-    
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => targetScreen),
-    );
+
+    Navigator.of(context).pushReplacement(_fadeRoute(targetScreen));
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    Navigator.of(context).pushReplacement(_fadeRoute(const LoginScreen()));
+  }
+
+  PageRouteBuilder _fadeRoute(Widget screen) {
+    return PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (_, animation, __) => screen,
+      transitionsBuilder: (_, animation, __, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.primary,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(AppRadius.xl),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+      backgroundColor: Colors.white,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          FadeTransition(
+            opacity: _imageOpacity,
+            child: ScaleTransition(
+              scale: _imageScale,
+              child: Image.asset(
+                _splashAsset,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                errorBuilder: (_, __, ___) => const ColoredBox(
+                  color: Colors.white,
+                  child: Center(
+                    child: Icon(
+                      Icons.image_not_supported_outlined,
+                      size: 48,
+                      color: AppColors.grey,
+                    ),
                   ),
-                ],
-              ),
-              child: const Icon(
-                Icons.local_shipping,
-                size: 64,
-                color: AppColors.primary,
+                ),
               ),
             ),
-            
-            const SizedBox(height: AppSpacing.xl),
-            
-            // App name
-            const Text(
-              AppConfig.appName,
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
-                color: AppColors.white,
-                letterSpacing: 1.5,
-              ),
-            ),
-            
-            const SizedBox(height: AppSpacing.sm),
-            
-            // Tagline
-            const Text(
-              'Giao hàng nhanh - An toàn - Tiện lợi',
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.white,
-                letterSpacing: 0.5,
-              ),
-            ),
-            
-            const SizedBox(height: AppSpacing.xxl),
-            
-            // Loading indicator
-            const SizedBox(
-              width: 40,
-              height: 40,
-              child: CircularProgressIndicator(
-                color: AppColors.white,
-                strokeWidth: 3,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 36,
+            child: _BouncingDotsLoader(),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _BouncingDotsLoader extends StatefulWidget {
+  const _BouncingDotsLoader();
+
+  @override
+  State<_BouncingDotsLoader> createState() => _BouncingDotsLoaderState();
+}
+
+class _BouncingDotsLoaderState extends State<_BouncingDotsLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final delay = index * 0.2;
+            final t = (_controller.value - delay) % 1.0;
+            final scale = t < 0.5
+                ? 1.0 + (0.6 * (t / 0.5))
+                : 1.6 - (0.6 * ((t - 0.5) / 0.5));
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Transform.scale(
+                scale: scale.clamp(1.0, 1.6),
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

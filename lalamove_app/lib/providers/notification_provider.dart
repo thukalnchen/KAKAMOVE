@@ -120,8 +120,11 @@ class NotificationProvider with ChangeNotifier {
       _socket = IO.io(
         AppConfig.socketUrl,
         IO.OptionBuilder()
-            .setTransports(['websocket', 'polling'])
+            .setTransports(['websocket'])
             .setExtraHeaders({'Authorization': 'Bearer $token'})
+            .enableReconnection()
+            .setReconnectionAttempts(5)
+            .setReconnectionDelay(2000)
             .enableAutoConnect()
             .build(),
       );
@@ -144,6 +147,9 @@ class NotificationProvider with ChangeNotifier {
       });
 
       _socket!.onError((error) {
+        final msg = error.toString();
+        // Bỏ qua cảnh báo upgrade khi server chỉ dùng polling (legacy)
+        if (msg.contains('not upgraded to websocket')) return;
         print('❌ Socket.IO error: $error');
       });
 

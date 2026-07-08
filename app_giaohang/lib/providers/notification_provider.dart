@@ -120,7 +120,7 @@ class NotificationProvider with ChangeNotifier {
       _socket = IO.io(
         AppConfig.socketUrl,
         IO.OptionBuilder()
-            .setTransports(['websocket', 'polling'])
+            .setTransports(['websocket'])
             .setExtraHeaders({'Authorization': 'Bearer $token'})
             .enableAutoConnect()
             .build(),

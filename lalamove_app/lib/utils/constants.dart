@@ -13,7 +13,8 @@ class AppConfig {
   // 🔧 CONFIGURATION - Change these based on your setup
   static const Environment currentEnv = Environment.development;
   static const String laptopIp = '172.20.10.9'; // Your laptop IP (run "ipconfig")
-  static const bool usePhysicalDevice = true;     // false = Emulator, true = Physical Device
+  // false = Android Emulator (dùng 10.0.2.2), true = điện thoại thật (dùng laptopIp)
+  static const bool usePhysicalDevice = false;
   
   // 🎯 Auto-detect device type
   static DeviceType get deviceType {

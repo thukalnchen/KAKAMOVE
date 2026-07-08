@@ -42,14 +42,10 @@ const io = new Server(server, {
   upgradeTimeout: 120000, // 120 seconds - longer timeout for transport upgrade
   maxHttpBufferSize: 10 * 1e6, // 10MB - max message size (increased for development)
   allowEIO3: true, // Support older Engine.IO clients
-  // Transport options - use polling only for better stability with multiple clients
-  transports: ['polling'], // Use polling only - more stable for multiple clients
-  // Connection pooling
-  perMessageDeflate: false, // Disable compression to reduce overhead
-  // Keep connection alive
-  serveClient: false, // Don't serve Socket.IO client files
-  // Error handling - disable auto-upgrade to prevent websocket issues
-  allowUpgrades: false, // Disable auto-upgrade to websocket (keep polling stable)
+  // Transport: hỗ trợ websocket (Flutter) + polling (fallback)
+  transports: ['websocket', 'polling'],
+  // Error handling
+  allowUpgrades: true,
   // Reconnection settings (applied server-side)
   cookie: false, // Don't use cookies for sticky sessions
   // Connection management - optimized for development

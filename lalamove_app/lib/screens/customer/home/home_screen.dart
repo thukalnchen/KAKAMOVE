@@ -3,11 +3,8 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/order_provider.dart';
 import '../../../providers/notification_provider.dart';
-import '../../../l10n/app_localizations.dart';
 import '../../../utils/constants.dart';
 import '../../common/notifications/notification_history_screen.dart';
-import '../orders/orders_screen.dart';
-import '../profile/profile_screen.dart';
 import 'lalamove_home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -18,20 +15,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
-  late PageController _pageController;
-
-  final List<Widget> _screens = [
-    const LalamoveHomeTab(),
-    const OrdersScreen(),
-    const ProfileScreen(),
-  ];
-
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
-    // Defer loading orders until after the first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserOrders();
       _loadNotifications();
@@ -48,89 +34,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadUserOrders() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final orderProvider = Provider.of<OrderProvider>(context, listen: false);
-    
+
     if (authProvider.isAuthenticated && authProvider.token != null) {
       await orderProvider.getOrders(token: authProvider.token);
     }
   }
 
-  void _onTabTapped(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    
-    return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        children: _screens,
-      ),
-      // AI Chatbot FAB
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/chat');
-        },
-        backgroundColor: AppColors.primary,
-        tooltip: l10n?.isVietnamese == true ? 'Trợ lý AI' : 'AI Assistant',
-        child: const Icon(Icons.smart_toy, color: Colors.white),
-      ),
-      bottomNavigationBar: Builder(
-        builder: (context) {
-          final l10n = AppLocalizations.of(context);
-          return BottomNavigationBar(
-            type: BottomNavigationBarType.fixed,
-            currentIndex: _currentIndex,
-            onTap: _onTabTapped,
-            selectedItemColor: AppColors.primary,
-            unselectedItemColor: AppColors.grey,
-            backgroundColor: Colors.white,
-            elevation: 8,
-            selectedFontSize: 12,
-            unselectedFontSize: 11,
-            items: [
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.home_outlined),
-                activeIcon: const Icon(Icons.home),
-                label: l10n?.home ?? 'Trang chủ',
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.receipt_long_outlined),
-                activeIcon: const Icon(Icons.receipt_long),
-                label: l10n?.myOrders ?? 'Đơn hàng',
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.person_outline),
-                activeIcon: const Icon(Icons.person),
-                label: l10n?.profile ?? 'Tài khoản',
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    return const LalamoveHomeTab();
   }
 }
 

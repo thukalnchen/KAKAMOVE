@@ -305,9 +305,16 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Center(
-              child: Text(
-                widget.vehicle.icon,
-                style: const TextStyle(fontSize: 50),
+              child: Image.asset(
+                widget.vehicle.assetPath,
+                width: 64,
+                height: 64,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  widget.vehicle.icon,
+                  size: 40,
+                  color: widget.vehicle.iconColor,
+                ),
               ),
             ),
           ),

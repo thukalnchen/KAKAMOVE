@@ -385,9 +385,16 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
               borderRadius: BorderRadius.circular(12),
             ),
             child: Center(
-              child: Text(
-                widget.vehicle.icon,
-                style: const TextStyle(fontSize: 32),
+              child: Image.asset(
+                widget.vehicle.assetPath,
+                width: 48,
+                height: 48,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  widget.vehicle.icon,
+                  size: 32,
+                  color: widget.vehicle.iconColor,
+                ),
               ),
             ),
           ),
