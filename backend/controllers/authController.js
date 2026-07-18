@@ -1,8 +1,10 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const Joi = require('joi');
 const { pool } = require('../config/database');
 const { generateToken } = require('../middleware/auth');
 const { logActivity } = require('../middleware/logging');
+const { sendEmail } = require('../services/emailService');
 
 // Validation schemas
 const registerSchema = Joi.object({
@@ -344,25 +346,35 @@ const getProfile = async (req, res) => {
   }
 };
 
-// Update user profile
+// Update user profile (partial update — only provided fields)
 const updateProfile = async (req, res) => {
   try {
     const { full_name, phone, address } = req.body;
+
+    const current = await pool.query(
+      'SELECT full_name, phone, address FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (current.rows.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'User not found'
+      });
+    }
+
+    const row = current.rows[0];
+    const nextFullName = full_name !== undefined ? full_name : row.full_name;
+    const nextPhone = phone !== undefined ? phone : row.phone;
+    const nextAddress = address !== undefined ? address : row.address;
 
     const result = await pool.query(
       `UPDATE users 
        SET full_name = $1, phone = $2, address = $3, updated_at = CURRENT_TIMESTAMP
        WHERE id = $4
        RETURNING id, email, full_name, phone, address, role, updated_at`,
-      [full_name, phone, address, req.user.id]
+      [nextFullName, nextPhone, nextAddress, req.user.id]
     );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'User not found'
-      });
-    }
 
     const user = result.rows[0];
 
@@ -380,10 +392,253 @@ const updateProfile = async (req, res) => {
   }
 };
 
+// Validation schema cho đổi mật khẩu (yêu cầu như UI: 8-32 ký tự, có số +
+// có chữ/ký tự đặc biệt). Người dùng đã xác thực bằng JWT nên không yêu cầu
+// nhập lại mật khẩu cũ, giống thiết kế màn "Nhập mật khẩu mới".
+const changePasswordSchema = Joi.object({
+  new_password: Joi.string()
+    .min(8)
+    .max(32)
+    .pattern(/^(?=.*[0-9])(?=.*[^0-9\s]).+$/)
+    .required()
+    .messages({
+      'string.min': 'Mật khẩu phải có ít nhất 8 ký tự',
+      'string.max': 'Mật khẩu tối đa 32 ký tự',
+      'string.pattern.base':
+        'Mật khẩu cần ít nhất 1 chữ số và 1 chữ cái hoặc ký tự đặc biệt',
+      'any.required': 'Vui lòng nhập mật khẩu mới'
+    })
+});
+
+// Change password (user đã đăng nhập, xác thực qua JWT)
+const changePassword = async (req, res) => {
+  try {
+    const { error, value } = changePasswordSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({
+        status: 'error',
+        message: error.details[0].message
+      });
+    }
+
+    const { new_password } = value;
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(new_password, saltRounds);
+
+    const result = await pool.query(
+      `UPDATE users
+       SET password = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING id`,
+      [hashedPassword, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'User not found'
+      });
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Đổi mật khẩu thành công'
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: 'Internal server error'
+    });
+  }
+};
+
+// ===== QUÊN MẬT KHẨU (gửi mã OTP qua email) =====
+
+const forgotPasswordSchema = Joi.object({
+  email: Joi.string().email().required().messages({
+    'string.email': 'Email không hợp lệ',
+    'any.required': 'Vui lòng nhập email'
+  })
+});
+
+const resetPasswordSchema = Joi.object({
+  email: Joi.string().email().required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
+    'string.length': 'Mã xác nhận gồm 6 chữ số',
+    'string.pattern.base': 'Mã xác nhận gồm 6 chữ số',
+    'any.required': 'Vui lòng nhập mã xác nhận'
+  }),
+  new_password: Joi.string()
+    .min(8)
+    .max(32)
+    .pattern(/^(?=.*[0-9])(?=.*[^0-9\s]).+$/)
+    .required()
+    .messages({
+      'string.min': 'Mật khẩu phải có ít nhất 8 ký tự',
+      'string.max': 'Mật khẩu tối đa 32 ký tự',
+      'string.pattern.base':
+        'Mật khẩu cần ít nhất 1 chữ số và 1 chữ cái hoặc ký tự đặc biệt',
+      'any.required': 'Vui lòng nhập mật khẩu mới'
+    })
+});
+
+// Gửi mã OTP đặt lại mật khẩu về email
+const forgotPassword = async (req, res) => {
+  try {
+    const { error, value } = forgotPasswordSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({
+        status: 'error',
+        message: error.details[0].message
+      });
+    }
+
+    const { email } = value;
+
+    const userResult = await pool.query(
+      'SELECT id, full_name FROM users WHERE email = $1',
+      [email]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Email này chưa được đăng ký trong hệ thống'
+      });
+    }
+
+    const user = userResult.rows[0];
+
+    // Sinh mã OTP 6 chữ số, hết hạn sau 10 phút. Chỉ lưu bản hash trong DB.
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const hashedOtp = await bcrypt.hash(otp, 10);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query(
+      `UPDATE users
+       SET reset_password_otp = $1, reset_password_expires = $2
+       WHERE id = $3`,
+      [hashedOtp, expiresAt, user.id]
+    );
+
+    const emailResult = await sendEmail(
+      email,
+      'Lalamove - Mã xác nhận đặt lại mật khẩu',
+      `
+        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
+          <h2 style="color: #F26522;">Đặt lại mật khẩu Lalamove</h2>
+          <p>Xin chào ${user.full_name || ''},</p>
+          <p>Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản này. Vui lòng dùng mã xác nhận dưới đây:</p>
+          <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #F26522; text-align: center;">${otp}</p>
+          <p>Mã có hiệu lực trong <b>10 phút</b>. Nếu không phải bạn yêu cầu, hãy bỏ qua email này.</p>
+        </div>
+      `
+    );
+
+    if (!emailResult.success) {
+      console.warn('⚠️ Forgot password: email not sent -', emailResult.error);
+      // Môi trường dev chưa cấu hình SMTP: vẫn trả về thành công để không chặn luồng test,
+      // nhưng in mã OTP ra log để tiện kiểm tra.
+      console.log(`🔑 [DEV] OTP đặt lại mật khẩu cho ${email}: ${otp}`);
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Mã xác nhận đã được gửi tới email của bạn'
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: 'Internal server error'
+    });
+  }
+};
+
+// Xác nhận mã OTP và đặt mật khẩu mới
+const resetPassword = async (req, res) => {
+  try {
+    const { error, value } = resetPasswordSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({
+        status: 'error',
+        message: error.details[0].message
+      });
+    }
+
+    const { email, otp, new_password } = value;
+
+    const userResult = await pool.query(
+      `SELECT id, reset_password_otp, reset_password_expires
+       FROM users WHERE email = $1`,
+      [email]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Email này chưa được đăng ký trong hệ thống'
+      });
+    }
+
+    const user = userResult.rows[0];
+
+    if (!user.reset_password_otp || !user.reset_password_expires) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Vui lòng yêu cầu mã xác nhận mới'
+      });
+    }
+
+    if (new Date() > new Date(user.reset_password_expires)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Mã xác nhận đã hết hạn. Vui lòng yêu cầu mã mới'
+      });
+    }
+
+    const isOtpValid = await bcrypt.compare(otp, user.reset_password_otp);
+    if (!isOtpValid) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Mã xác nhận không đúng'
+      });
+    }
+
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(new_password, saltRounds);
+
+    await pool.query(
+      `UPDATE users
+       SET password = $1,
+           reset_password_otp = NULL,
+           reset_password_expires = NULL,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [hashedPassword, user.id]
+    );
+
+    res.json({
+      status: 'success',
+      message: 'Đặt lại mật khẩu thành công'
+    });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: 'Internal server error'
+    });
+  }
+};
+
 module.exports = {
   register,
   registerShipper,
   login,
   getProfile,
-  updateProfile
+  updateProfile,
+  changePassword,
+  forgotPassword,
+  resetPassword
 };

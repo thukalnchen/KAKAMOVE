@@ -8,7 +8,7 @@ DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=food_delivery_db
 DB_USER=postgres
-DB_PASSWORD="Trongkhang205@"
+DB_PASSWORD="your_db_password_here"
 ```
 
 ### **Cách xem database trong pgAdmin4:**

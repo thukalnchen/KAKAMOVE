@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,6 +17,11 @@ class BiometricService {
     ),
   );
 
+  bool get _isPlatformSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   // Storage keys
   static const String _keyBiometricEnabled = 'biometric_enabled';
   static const String _keyUserEmail = 'biometric_user_email';
@@ -23,22 +29,24 @@ class BiometricService {
 
   /// Check if device supports biometric authentication
   Future<bool> isDeviceSupported() async {
+    if (!_isPlatformSupported) return false;
+
     try {
       final bool canAuthenticateWithBiometrics = await _localAuth.canCheckBiometrics;
       final bool canAuthenticate = canAuthenticateWithBiometrics || await _localAuth.isDeviceSupported();
       return canAuthenticate;
     } catch (e) {
-      print('❌ Error checking biometric support: $e');
       return false;
     }
   }
 
   /// Get available biometric types (fingerprint, face, iris)
   Future<List<BiometricType>> getAvailableBiometrics() async {
+    if (!_isPlatformSupported) return [];
+
     try {
       return await _localAuth.getAvailableBiometrics();
     } catch (e) {
-      print('❌ Error getting available biometrics: $e');
       return [];
     }
   }
@@ -66,6 +74,8 @@ class BiometricService {
   Future<bool> authenticate({
     String reason = 'Xác thực để đăng nhập',
   }) async {
+    if (!_isPlatformSupported) return false;
+
     try {
       final bool didAuthenticate = await _localAuth.authenticate(
         localizedReason: reason,

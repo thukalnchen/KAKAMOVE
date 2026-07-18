@@ -4,6 +4,7 @@ import '../../../providers/warehouse_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/currency_formatter.dart';
 import '../../../models/order_model.dart';
 import '../scan/order_intake_screen.dart';
 
@@ -266,12 +267,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     }
   }
 
-  String _formatCurrency(double amount) {
-    return '${amount.toStringAsFixed(0).replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    )}đ';
-  }
+  String _formatCurrency(double amount) => formatVnd(amount);
 
   String _formatDate(DateTime? date) {
     if (date == null) return 'N/A';

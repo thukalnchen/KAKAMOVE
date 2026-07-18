@@ -120,6 +120,8 @@ class QrService {
     required int orderId,
     double size = 200.0,
     bool showLabel = true,
+    String? label,
+    String? hint,
   }) {
     final qrData = generateOrderQrData(orderId);
     
@@ -147,7 +149,7 @@ class QrService {
         if (showLabel) ...[
           const SizedBox(height: 12),
           Text(
-            'Mã đơn hàng: #$orderId',
+            label ?? 'Mã đơn hàng: #$orderId',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
@@ -155,9 +157,9 @@ class QrService {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Nhân viên vui lòng quét để xác nhận',
-            style: TextStyle(
+          Text(
+            hint ?? 'Nhân viên vui lòng quét để xác nhận',
+            style: const TextStyle(
               fontSize: 12,
               color: Colors.black54,
             ),

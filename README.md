@@ -83,6 +83,13 @@ DB_PASSWORD=your_password_here
 JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 ```
 
+**Tuỳ chọn — điền thêm trong `config.env` (không commit file này):**
+- `GEMINI_API_KEY` — key Google AI Studio (chatbot Trung tâm trợ giúp)
+- `SMTP_USER` / `SMTP_PASS` / `EMAIL_FROM` — Gmail + App Password (OTP quên mật khẩu)
+
+Trong app Flutter, webhook Discord (nếu dùng) đặt tại:
+`lalamove_app/lib/services/discord_webhook_service.dart` → `_webhookUrl`
+
 **Chạy backend:**
 
 ```bash

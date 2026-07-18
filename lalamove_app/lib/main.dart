@@ -22,6 +22,7 @@ import 'screens/intake/home/home_screen.dart' as intake_home;
 import 'screens/intake/profile/profile_screen.dart' as intake_profile;
 import 'screens/common/language_settings_screen.dart';
 import 'screens/chat/chat_screen.dart';
+import 'services/session_manager.dart';
 import 'utils/constants.dart';
 
 void main() async {
@@ -53,6 +54,7 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             title: AppConfig.appName,
             debugShowCheckedModeBanner: false,
+            navigatorKey: SessionManager.navigatorKey,
             
             // 🌐 Localization Configuration
             locale: languageProvider.locale,

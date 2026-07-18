@@ -38,6 +38,7 @@ dependencies:
   # Biometric authentication
   local_auth: ^2.1.8
   flutter_secure_storage: ^9.0.0
+  share_plus: ^10.1.2
 
 dev_dependencies:
   flutter_test:

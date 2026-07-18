@@ -4,6 +4,8 @@ import '../../../models/vehicle_type.dart';
 import '../../../providers/order_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/currency_formatter.dart';
+import '../../../utils/tr.dart';
 
 class LalamoveOrderSummaryScreen extends StatefulWidget {
   final VehicleType vehicle;
@@ -34,13 +36,29 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
   final _recipientNameController = TextEditingController();
   final _recipientPhoneController = TextEditingController();
   final _notesController = TextEditingController();
+  final _scrollController = ScrollController();
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillRecipientFromDropoff();
+  }
+
+  void _prefillRecipientFromDropoff() {
+    final drop = widget.dropoffLocation;
+    final name = (drop['contactName'] ?? drop['name'] ?? '').toString().trim();
+    final phone = (drop['phone'] ?? '').toString().trim();
+    if (name.isNotEmpty) _recipientNameController.text = name;
+    if (phone.isNotEmpty) _recipientPhoneController.text = phone;
+  }
 
   @override
   void dispose() {
     _recipientNameController.dispose();
     _recipientPhoneController.dispose();
     _notesController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -49,6 +67,25 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
     
     if (!_formKey.currentState!.validate()) {
       print('❌ _submitOrder: Form validation failed');
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              context,
+              'Vui lòng điền tên và số điện thoại người nhận',
+              'Please fill in recipient name and phone number',
+            ),
+          ),
+          backgroundColor: AppColors.danger,
+        ),
+      );
       return;
     }
 
@@ -68,10 +105,10 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       
       // Call API to create order using OrderProvider.createOrder
       final success = await orderProvider.createOrder(
-        restaurantName: widget.pickupLocation['address'] ?? 'Pickup Location',
+        restaurantName: widget.pickupLocation['address'] ?? 'Điểm đón hàng',
         items: [
           {
-            'name': 'Delivery Service - ${widget.vehicle.name}',
+            'name': 'Dịch vụ giao hàng - ${widget.vehicle.name}',
             'quantity': 1,
             'price': widget.priceData['total'] ?? 0,
           }
@@ -80,9 +117,11 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
         deliveryAddress: widget.dropoffLocation['address'] ?? '',
         deliveryFee: (widget.priceData['baseFare'] ?? 0).toDouble(),
         deliveryPhone: _recipientPhoneController.text.trim(),
-        notes: _notesController.text.trim().isEmpty 
-            ? 'Distance: ${widget.distanceData['distance']['text']}, Duration: ${widget.distanceData['duration']['text']}'
-            : _notesController.text.trim(),
+        notes: [
+          '${tr(context, 'Người nhận', 'Recipient')}: ${_recipientNameController.text.trim()}',
+          if (_notesController.text.trim().isNotEmpty) _notesController.text.trim(),
+          'Distance: ${widget.distanceData['distance']?['text'] ?? ''}, Duration: ${widget.distanceData['duration']?['text'] ?? ''}',
+        ].where((s) => s.isNotEmpty).join(' | '),
         token: authProvider.token,
       );
 
@@ -94,8 +133,10 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           await orderProvider.getOrders(token: authProvider.token);
           
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Order created successfully!'),
+            SnackBar(
+              content: Text(
+                tr(context, 'Đặt hàng thành công!', 'Order placed successfully!'),
+              ),
               backgroundColor: AppColors.success,
             ),
           );
@@ -106,7 +147,10 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           print('❌ _submitOrder: Order creation failed');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(orderProvider.error ?? 'Failed to create order'),
+              content: Text(
+                orderProvider.error ??
+                    tr(context, 'Đặt hàng thất bại', 'Order placement failed'),
+              ),
               backgroundColor: AppColors.danger,
             ),
           );
@@ -117,7 +161,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error creating order: $e'),
+            content: Text(
+              '${tr(context, 'Lỗi khi tạo đơn hàng', 'Error creating order')}: $e',
+            ),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -131,6 +177,17 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
     }
   }
 
+  String _formatDurationLabel(BuildContext context) {
+    final duration = widget.distanceData['duration'];
+    if (duration == null) return '';
+    final value = duration['value'];
+    final minutes = value is num
+        ? (value / 60).ceil()
+        : int.tryParse('${duration['text']}'.replaceAll(RegExp(r'[^0-9]'), '')) ??
+            0;
+    return tr(context, '$minutes phút', '$minutes min');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -140,9 +197,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           icon: const Icon(Icons.arrow_back, color: AppColors.dark),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Order Summary',
-          style: TextStyle(
+        title: Text(
+          tr(context, 'Tóm tắt đơn hàng', 'Order summary'),
+          style: const TextStyle(
             color: AppColors.dark,
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -158,6 +215,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           children: [
             Expanded(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,9 +272,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Delivery Route',
-            style: TextStyle(
+          Text(
+            tr(context, 'Tuyến đường giao hàng', 'Delivery route'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -242,9 +300,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Pick-up',
-                      style: TextStyle(
+                    Text(
+                      tr(context, 'Điểm đón', 'Pickup'),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.grey,
                         fontWeight: FontWeight.w500,
@@ -287,9 +345,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Drop-off',
-                      style: TextStyle(
+                    Text(
+                      tr(context, 'Điểm giao', 'Drop-off'),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.grey,
                         fontWeight: FontWeight.w500,
@@ -326,7 +384,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
               Expanded(
                 child: _buildInfoChip(
                   icon: Icons.access_time,
-                  label: widget.distanceData['duration']['text'],
+                  label: _formatDurationLabel(context),
                   color: AppColors.grey,
                 ),
               ),
@@ -404,7 +462,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.vehicle.name,
+                  widget.vehicle.displayName(context),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -413,7 +471,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${widget.vehicle.maxWeight} • ${widget.vehicle.dimensions}',
+                  '${widget.vehicle.displayMaxWeight(context)} • ${widget.vehicle.displayDimensions(context)}',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.grey,
@@ -425,6 +483,32 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
         ],
       ),
     );
+  }
+
+  String _translateAppliedService(BuildContext context, String service) {
+    if (service.startsWith('Người phụ')) {
+      return service.replaceFirst(
+        'Người phụ',
+        tr(context, 'Người phụ', 'Helper'),
+      );
+    }
+    if (service.startsWith('Khứ hồi')) {
+      return tr(context, 'Khứ hồi (+70%)', 'Round trip (+70%)');
+    }
+    if (service.startsWith('Giao đến bến xe')) {
+      return tr(
+        context,
+        'Giao đến bến xe/nhà ga (+20k)',
+        'Station/bus terminal delivery (+20k)',
+      );
+    }
+    if (service.startsWith('Tăng trọng tải')) {
+      return service.replaceFirst(
+        'Tăng trọng tải',
+        tr(context, 'Tăng trọng tải', 'Extra weight'),
+      );
+    }
+    return service;
   }
 
   Widget _buildServicesCard() {
@@ -442,9 +526,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Additional Services',
-            style: TextStyle(
+          Text(
+            tr(context, 'Dịch vụ thêm', 'Add-on services'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -459,7 +543,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    service,
+                    _translateAppliedService(context, service),
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.dark,
@@ -485,9 +569,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Recipient Information',
-            style: TextStyle(
+          Text(
+            tr(context, 'Thông tin người nhận', 'Recipient information'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -499,8 +583,8 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           TextFormField(
             controller: _recipientNameController,
             decoration: InputDecoration(
-              labelText: 'Recipient Name',
-              hintText: 'Enter recipient name',
+              labelText: tr(context, 'Tên người nhận', 'Recipient name'),
+              hintText: tr(context, 'Nhập tên người nhận', 'Enter recipient name'),
               prefixIcon: const Icon(Icons.person_outline),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -516,7 +600,8 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
-                return 'Please enter recipient name';
+                return tr(context, 'Vui lòng nhập tên người nhận',
+                    'Please enter recipient name');
               }
               return null;
             },
@@ -528,8 +613,8 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
             controller: _recipientPhoneController,
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
-              labelText: 'Recipient Phone',
-              hintText: 'Enter phone number',
+              labelText: tr(context, 'Số điện thoại người nhận', 'Recipient phone'),
+              hintText: tr(context, 'Nhập số điện thoại', 'Enter phone number'),
               prefixIcon: const Icon(Icons.phone_outlined),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -544,11 +629,15 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
               ),
             ),
             validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Please enter phone number';
+              final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+              if (digits.isEmpty) {
+                return tr(context, 'Vui lòng nhập số điện thoại',
+                    'Please enter phone number');
               }
-              if (value.trim().length < 10) {
-                return 'Please enter valid phone number';
+              // VN: 9–11 số (có/không số 0 đầu, hoặc +84)
+              if (digits.length < 9 || digits.length > 11) {
+                return tr(context, 'Số điện thoại không hợp lệ',
+                    'Invalid phone number');
               }
               return null;
             },
@@ -569,9 +658,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Notes (Optional)',
-            style: TextStyle(
+          Text(
+            tr(context, 'Ghi chú (không bắt buộc)', 'Notes (optional)'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -582,7 +671,11 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
             controller: _notesController,
             maxLines: 3,
             decoration: InputDecoration(
-              hintText: 'Add any special instructions...',
+              hintText: tr(
+                context,
+                'Thêm hướng dẫn đặc biệt (nếu có)...',
+                'Add special instructions (if any)...',
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -617,9 +710,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Price Breakdown',
-            style: TextStyle(
+          Text(
+            tr(context, 'Chi tiết giá', 'Price details'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -627,21 +720,39 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           ),
           const SizedBox(height: 16),
           
-          _buildPriceRow('Base fare', baseFare, isSubtotal: false),
+          _buildPriceRow(
+            tr(context, 'Giá cơ bản', 'Base fare'),
+            baseFare,
+            isSubtotal: false,
+          ),
           
           if (servicesCost > 0) ...[
             const SizedBox(height: 8),
-            _buildPriceRow('Services', servicesCost, isSubtotal: false, isPositive: true),
+            _buildPriceRow(
+              tr(context, 'Phụ phí dịch vụ', 'Service fees'),
+              servicesCost,
+              isSubtotal: false,
+              isPositive: true,
+            ),
           ],
           
           if (roundTripCost > 0) ...[
             const SizedBox(height: 8),
-            _buildPriceRow('Round trip (+70%)', roundTripCost, isSubtotal: false, isPositive: true),
+            _buildPriceRow(
+              tr(context, 'Khứ hồi (+70%)', 'Round trip (+70%)'),
+              roundTripCost,
+              isSubtotal: false,
+              isPositive: true,
+            ),
           ],
           
           const Divider(height: 24),
           
-          _buildPriceRow('Total', total, isSubtotal: true),
+          _buildPriceRow(
+            tr(context, 'Tổng cộng', 'Total'),
+            total,
+            isSubtotal: true,
+          ),
         ],
       ),
     );
@@ -660,7 +771,7 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
           ),
         ),
         Text(
-          '${isPositive && !isSubtotal ? '+' : ''}${amount.toStringAsFixed(0)}đ',
+          formatVndSigned(amount, showPlus: isPositive && !isSubtotal),
           style: TextStyle(
             fontSize: isSubtotal ? 18 : 14,
             fontWeight: isSubtotal ? FontWeight.bold : FontWeight.w600,
@@ -694,16 +805,16 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Total Amount',
-                    style: TextStyle(
+                  Text(
+                    tr(context, 'Tổng số tiền', 'Total amount'),
+                    style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.grey,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${total.toStringAsFixed(0)}đ',
+                    formatVnd(total),
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -735,9 +846,9 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
                           valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                         ),
                       )
-                    : const Text(
-                        'Confirm Order',
-                        style: TextStyle(
+                    : Text(
+                        tr(context, 'Xác nhận đặt hàng', 'Confirm order'),
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),

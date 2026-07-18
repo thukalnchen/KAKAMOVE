@@ -9,15 +9,8 @@ const {
   getCancellationStats,
   getOrderStatistics 
 } = require('../controllers/orderController');
-const { calculatePrice, createDeliveryOrder } = require('../controllers/deliveryController');
 
 const router = express.Router();
-
-// Calculate delivery price
-router.post('/calculate-price', calculatePrice);
-
-// Create delivery order
-router.post('/delivery', createDeliveryOrder);
 
 // Get order statistics (public endpoint for admin)
 router.get('/stats', getOrderStatistics);

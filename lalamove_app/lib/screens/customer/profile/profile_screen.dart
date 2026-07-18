@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:fluttertoast/fluttertoast.dart';
-import '../../../providers/auth_provider.dart';
-import '../../../providers/language_provider.dart';
-import '../../../l10n/app_localizations.dart';
-import '../../../utils/constants.dart';
-import '../../common/language_settings_screen.dart';
 
+import '../../../providers/auth_provider.dart';
+import '../../../services/profile_extra_store.dart';
+import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
+import 'business_field_screen.dart';
+import 'email_update_screen.dart';
+import 'phone_verification_screen.dart';
+
+/// Màn hình "Thông tin cá nhân" mở từ Drawer (nhấn vào avatar/tên ở header).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -15,541 +19,555 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _fullNameController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _addressController;
-  bool _isEditing = false;
-  bool _biometricSupported = false;
-  bool _biometricEnabled = false;
-  String _biometricType = 'Sinh trắc học';
-  bool _disposed = false;
+  String _lastName = '';
+  String _firstName = '';
 
   @override
   void initState() {
     super.initState();
-    _fullNameController = TextEditingController();
-    _phoneController = TextEditingController();
-    _addressController = TextEditingController();
-    _loadUserData();
-    // Use addPostFrameCallback to ensure widget is fully built
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkBiometricStatus();
-    });
+    _loadNameParts();
   }
 
-  @override
-  void dispose() {
-    _disposed = true;
-    _fullNameController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _checkBiometricStatus() async {
-    if (!mounted || _disposed) return;
-    
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final supported = await authProvider.isBiometricSupported();
-    final enabled = await authProvider.isBiometricEnabled();
-    final typeName = await authProvider.getBiometricTypeName();
-    
-    if (!mounted || _disposed) return;
-    
-    setState(() {
-      _biometricSupported = supported;
-      _biometricEnabled = enabled;
-      _biometricType = typeName;
-    });
-  }
-
-  Future<void> _toggleBiometric(bool value) async {
-    if (!mounted || _disposed) return;
-    
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    
-    if (value) {
-      // Enable biometric - need to prompt for password
-      final password = await _showPasswordDialog();
-      if (password == null || !mounted || _disposed) return;
-      
-      final email = authProvider.user!['email'];
-      final success = await authProvider.enableBiometric(
-        email: email,
-        password: password,
-      );
-      
-      if (!mounted || _disposed) return;
-      
-      if (success) {
-        setState(() {
-          _biometricEnabled = true;
-        });
-        Fluttertoast.showToast(
-          msg: '✅ Đã bật đăng nhập bằng $_biometricType',
-          backgroundColor: AppColors.success,
-          textColor: Colors.white,
-        );
-      } else {
-        Fluttertoast.showToast(
-          msg: authProvider.errorMessage ?? 'Không thể bật xác thực sinh trắc học',
-          backgroundColor: AppColors.danger,
-          textColor: Colors.white,
-        );
-      }
+  void _loadNameParts() {
+    final fullName =
+        (context.read<AuthProvider>().user?.name ?? '').trim();
+    if (fullName.isEmpty) {
+      _lastName = '';
+      _firstName = '';
+      return;
+    }
+    final parts = fullName.split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      _firstName = parts.first;
+      _lastName = '';
     } else {
-      // Disable biometric
-      await authProvider.disableBiometric();
-      
-      if (!mounted) return;
-      
-      setState(() {
-        _biometricEnabled = false;
-      });
-      Fluttertoast.showToast(
-        msg: 'Đã tắt đăng nhập bằng $_biometricType',
-        backgroundColor: AppColors.warning,
-        textColor: Colors.white,
-      );
+      _firstName = parts.last;
+      _lastName = parts.sublist(0, parts.length - 1).join(' ');
     }
   }
 
-  Future<String?> _showPasswordDialog() async {
-    String? result;
-    
-    await showDialog<void>(
+  String _notUpdatedLabel(BuildContext context) =>
+      tr(context, 'Chưa cập nhật', 'Not updated');
+
+  String _maskPhone(BuildContext context, String phone) {
+    if (phone.isEmpty) return _notUpdatedLabel(context);
+    if (phone.length <= 7) return phone;
+    final prefix = phone.substring(0, 5);
+    final suffix = phone.substring(phone.length - 2);
+    final stars = '*' * (phone.length - 7);
+    return '$prefix$stars$suffix';
+  }
+
+  String _maskEmail(BuildContext context, String email) {
+    if (email.isEmpty) return _notUpdatedLabel(context);
+    final atIndex = email.indexOf('@');
+    if (atIndex <= 1) return email;
+    final local = email.substring(0, atIndex);
+    final domain = email.substring(atIndex);
+    final masked = '${local[0]}${'*' * (local.length - 1)}';
+    return '$masked$domain';
+  }
+
+  Future<void> _editName({required bool isFirstName}) async {
+    final title = isFirstName
+        ? tr(context, 'Tên', 'First name')
+        : tr(context, 'Họ', 'Last name');
+    final current = isFirstName ? _firstName : _lastName;
+    final controller = TextEditingController(text: current);
+
+    final result = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) {
-        final passwordController = TextEditingController();
-        
-        return AlertDialog(
-          title: const Text('Xác nhận mật khẩu'),
-          content: Column(
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Nhập mật khẩu để bật đăng nhập bằng $_biometricType',
-                style: const TextStyle(fontSize: 14),
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.dark,
+                ),
               ),
               const SizedBox(height: 16),
               TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.lock),
+                controller: controller,
+                autofocus: true,
+                onChanged: (_) => setSheetState(() {}),
+                decoration: InputDecoration(
+                  suffixIcon: controller.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18, color: AppColors.grey),
+                          onPressed: () {
+                            controller.clear();
+                            setSheetState(() {});
+                          },
+                        )
+                      : null,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE5E5E5)),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE5E5E5)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.primary),
+                  ),
+                  contentPadding: const EdgeInsets.all(14),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context, controller.text.trim()),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    tr(context, 'Cập nhật', 'Update'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                passwordController.dispose();
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final password = passwordController.text;
-                passwordController.dispose();
-                if (password.isNotEmpty) {
-                  result = password;
-                }
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Xác nhận'),
-            ),
-          ],
-        );
-      },
+        ),
+      ),
     );
-    
-    return result;
+
+    if (result == null || result.isEmpty || result == current) return;
+    if (!mounted) return;
+
+    setState(() {
+      if (isFirstName) {
+        _firstName = result;
+      } else {
+        _lastName = result;
+      }
+    });
+
+    final authProvider = context.read<AuthProvider>();
+    final fullName = [_lastName, _firstName]
+        .where((s) => s.isNotEmpty)
+        .join(' ');
+    final ok = await authProvider.updateProfile(
+      fullName,
+      phone: authProvider.user?.phone,
+      address: authProvider.user?.address,
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? tr(context, 'Cập nhật thành công', 'Updated successfully')
+              : tr(context, 'Cập nhật thất bại, thử lại sau', 'Update failed, please try again later'),
+        ),
+        backgroundColor: ok ? AppColors.success : AppColors.danger,
+      ),
+    );
   }
 
-  void _loadUserData() {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    if (authProvider.user != null) {
-      _fullNameController.text = authProvider.user!['full_name'] ?? '';
-      _phoneController.text = authProvider.user!['phone'] ?? '';
-      _addressController.text = authProvider.user!['address'] ?? '';
+  Future<void> _openAvatarSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr(sheetContext, 'Tải ảnh lên', 'Upload photo'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.dark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pickAvatar(ImageSource.camera);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.camera_alt_outlined, color: AppColors.dark),
+                      const SizedBox(width: 16),
+                      Text(
+                        tr(sheetContext, 'Chụp ảnh', 'Take photo'),
+                        style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              InkWell(
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pickAvatar(ImageSource.gallery);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.image_outlined, color: AppColors.dark),
+                      const SizedBox(width: 16),
+                      Text(
+                        tr(sheetContext, 'Chọn từ album', 'Choose from gallery'),
+                        style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final XFile? file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => ProfileExtraStore.avatarBytes = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(context, 'Không thể chọn ảnh, thử lại sau', 'Unable to select photo, please try again later'),
+          ),
+        ),
+      );
     }
   }
 
-  Future<void> _updateProfile() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (!mounted || _disposed) return;
-
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final success = await authProvider.updateProfile(
-      _fullNameController.text.trim(),
-      phone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
-      address: _addressController.text.trim().isNotEmpty ? _addressController.text.trim() : null,
+  Future<void> _openPhoneVerification(String phone) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PhoneVerificationScreen(phone: phone),
+      ),
     );
+  }
 
-    if (!mounted || _disposed) return;
+  Future<void> _openEmailUpdate(String email) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EmailUpdateScreen(currentEmail: email),
+      ),
+    );
+  }
 
-    if (success) {
-      Fluttertoast.showToast(
-        msg: 'Cập nhật hồ sơ thành công',
-        backgroundColor: AppColors.success,
-        textColor: Colors.white,
-      );
-      if (!mounted || _disposed) return;
-      setState(() {
-        _isEditing = false;
-      });
-    } else {
-      Fluttertoast.showToast(
-        msg: authProvider.error ?? 'Cập nhật thất bại',
-        backgroundColor: AppColors.danger,
-        textColor: Colors.white,
-      );
+  Future<void> _openBusinessField() async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const BusinessFieldScreen()),
+    );
+    if (result != null && mounted) {
+      setState(() => ProfileExtraStore.businessField = result);
     }
   }
 
   Future<void> _logout() async {
-    final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n?.isVietnamese == true ? 'Xác nhận đăng xuất' : 'Confirm Logout'),
-        content: Text(l10n?.logoutConfirm ?? 'Bạn có chắc chắn muốn đăng xuất?'),
+        title: Text(tr(context, 'Xác nhận đăng xuất', 'Confirm sign out')),
+        content: Text(tr(context, 'Bạn có chắc chắn muốn đăng xuất?', 'Are you sure you want to sign out?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n?.cancel ?? 'Hủy'),
+            child: Text(tr(context, 'Hủy', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n?.logout ?? 'Đăng xuất'),
+            child: Text(tr(context, 'Đăng xuất', 'Sign out')),
           ),
         ],
       ),
     );
 
-    if (confirmed == true) {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (confirmed == true && mounted) {
+      final authProvider = context.read<AuthProvider>();
       await authProvider.logout();
+      if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    
+    final user = context.watch<AuthProvider>().user;
+
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(l10n?.profile ?? 'Hồ sơ'),
-        actions: [
-          if (!_isEditing)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () {
-                if (!mounted || _disposed) return;
-                setState(() {
-                  _isEditing = true;
-                });
-              },
-            ),
-        ],
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: AppColors.dark,
+        centerTitle: true,
+        title: Text(
+          tr(context, 'Thông tin cá nhân', 'Personal information'),
+          style: const TextStyle(
+            color: AppColors.dark,
+            fontWeight: FontWeight.w600,
+            fontSize: 17,
+          ),
+        ),
       ),
-      body: Consumer<AuthProvider>(
-        builder: (context, authProvider, child) {
-          if (authProvider.user == null) {
-            return Center(
-              child: Text(l10n?.isVietnamese == true 
-                ? 'Không tìm thấy thông tin người dùng' 
-                : 'User information not found'),
-            );
-          }
-
-          final user = authProvider.user!;
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+      body: user == null
+          ? Center(
+              child: Text(
+                tr(context, 'Không tìm thấy thông tin người dùng', 'User information not found'),
+              ),
+            )
+          : ListView(
               children: [
-                // Profile Header
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 50,
-                          backgroundColor: AppColors.primary,
-                          child: Text(
-                            (user['full_name'] ?? 'U').substring(0, 1).toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          user['full_name'] ?? 'Người dùng',
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          user['email'] ?? '',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: AppColors.grey,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.success.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            user['role'] ?? 'customer',
-                            style: const TextStyle(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 8),
+                _buildAvatarRow(),
+                const Divider(height: 1),
+                _buildSimpleRow(
+                  label: tr(context, 'Tên', 'First name'),
+                  value: _firstName.isNotEmpty ? _firstName : _notUpdatedLabel(context),
+                  onTap: () => _editName(isFirstName: true),
                 ),
-                const SizedBox(height: 24),
-
-                // Profile Form
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n?.myAccount ?? 'Thông tin cá nhân',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          
-                          TextFormField(
-                            controller: _fullNameController,
-                            enabled: _isEditing,
-                            decoration: InputDecoration(
-                              labelText: l10n?.fullName ?? 'Họ và tên',
-                              prefixIcon: const Icon(Icons.person),
-                            ),
-                            validator: (value) => AppValidators.required(value, l10n?.fullName ?? 'Họ và tên'),
-                          ),
-                          const SizedBox(height: 16),
-                          
-                          TextFormField(
-                            controller: TextEditingController(text: user['email'] ?? ''),
-                            enabled: false,
-                            decoration: InputDecoration(
-                              labelText: l10n?.email ?? 'Email',
-                              prefixIcon: const Icon(Icons.email),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          
-                          TextFormField(
-                            controller: _phoneController,
-                            enabled: _isEditing,
-                            keyboardType: TextInputType.phone,
-                            decoration: InputDecoration(
-                              labelText: l10n?.phone ?? 'Số điện thoại',
-                              prefixIcon: const Icon(Icons.phone),
-                            ),
-                            validator: AppValidators.phone,
-                          ),
-                          const SizedBox(height: 16),
-                          
-                          TextFormField(
-                            controller: _addressController,
-                            enabled: _isEditing,
-                            decoration: InputDecoration(
-                              labelText: l10n?.address ?? 'Địa chỉ',
-                              prefixIcon: const Icon(Icons.location_on),
-                            ),
-                            maxLines: 2,
-                          ),
-                          
-                          if (_isEditing) ...[
-                            const SizedBox(height: 24),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () {
-                                      if (!mounted || _disposed) return;
-                                      setState(() {
-                                        _isEditing = false;
-                                      });
-                                      _loadUserData(); // Reset form
-                                    },
-                                    child: Text(l10n?.cancel ?? 'Hủy'),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Consumer<AuthProvider>(
-                                    builder: (context, authProvider, child) {
-                                      return ElevatedButton(
-                                        onPressed: authProvider.isLoading ? null : _updateProfile,
-                                        child: authProvider.isLoading
-                                            ? const SizedBox(
-                                                height: 20,
-                                                width: 20,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                                ),
-                                              )
-                                            : Text(l10n?.save ?? 'Lưu'),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
+                const Divider(height: 1),
+                _buildSimpleRow(
+                  label: tr(context, 'Họ', 'Last name'),
+                  value: _lastName.isNotEmpty ? _lastName : _notUpdatedLabel(context),
+                  onTap: () => _editName(isFirstName: false),
+                ),
+                const Divider(height: 1),
+                _buildPhoneRow(user.phone),
+                const Divider(height: 1),
+                _buildEmailRow(user.email),
+                const Divider(height: 1),
+                _buildSimpleRow(
+                  label: tr(context, 'Lĩnh vực', 'Industry'),
+                  value: BusinessFieldScreen.labelFor(context, ProfileExtraStore.businessField),
+                  onTap: _openBusinessField,
+                ),
+                const SizedBox(height: 32),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _logout,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.danger),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        tr(context, 'Đăng xuất', 'Sign out'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
+              ],
+            ),
+    );
+  }
 
-                // Account Actions
-                Card(
-                  child: Column(
+  Widget _buildAvatarRow() {
+    return InkWell(
+      onTap: _openAvatarSheet,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr(context, 'Hình đại diện', 'Profile photo'),
+                style: const TextStyle(fontSize: 15, color: AppColors.dark),
+              ),
+            ),
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: const Color(0xFFE5E7EB),
+              backgroundImage: ProfileExtraStore.avatarBytes != null
+                  ? MemoryImage(ProfileExtraStore.avatarBytes!)
+                  : null,
+              child: ProfileExtraStore.avatarBytes == null
+                  ? const Icon(Icons.person, color: Color(0xFF9CA3AF), size: 28)
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right, color: AppColors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSimpleRow({
+    required String label,
+    required String value,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 15, color: AppColors.dark),
+              ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 15, color: AppColors.dark),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right, color: AppColors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneRow(String phone) {
+    return InkWell(
+      onTap: () => _openPhoneVerification(phone),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      // Language setting
-                      Consumer<LanguageProvider>(
-                        builder: (context, languageProvider, child) {
-                          final l10n = AppLocalizations.of(context);
-                          return ListTile(
-                            leading: const Icon(Icons.language, color: AppColors.primary),
-                            title: Text(l10n?.language ?? 'Ngôn ngữ'),
-                            subtitle: Text(languageProvider.currentLanguageName),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  languageProvider.currentLanguageFlag,
-                                  style: const TextStyle(fontSize: 20),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward_ios, size: 16),
-                              ],
-                            ),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const LanguageSettingsScreen(),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      
-                      // Biometric setting (only if supported)
-                      if (_biometricSupported) ...[
-                        SwitchListTile(
-                          secondary: Icon(
-                            Icons.fingerprint,
-                            color: _biometricEnabled ? AppColors.primary : AppColors.grey,
-                          ),
-                          title: Text('Đăng nhập bằng $_biometricType'),
-                          subtitle: Text(
-                            _biometricEnabled
-                                ? 'Đang bật - Đăng nhập nhanh với $_biometricType'
-                                : 'Bật để đăng nhập nhanh hơn',
-                          ),
-                          value: _biometricEnabled,
-                          onChanged: _toggleBiometric,
-                          activeColor: AppColors.primary,
+                      const Icon(Icons.verified, size: 14, color: AppColors.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr(context, 'Đã xác thực', 'Verified'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
                         ),
-                        const Divider(height: 1),
-                      ],
-                      ListTile(
-                        leading: const Icon(Icons.history, color: AppColors.primary),
-                        title: Text(l10n?.orderHistory ?? 'Lịch sử đơn hàng'),
-                        subtitle: Text(l10n?.isVietnamese == true ? 'Xem tất cả đơn hàng đã đặt' : 'View all your orders'),
-                        trailing: const Icon(Icons.arrow_forward_ios),
-                        onTap: () {
-                          Navigator.pushNamed(context, '/orders');
-                        },
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.help_outline, color: AppColors.warning),
-                        title: Text(l10n?.helpCenter ?? 'Trợ giúp'),
-                        subtitle: Text(l10n?.isVietnamese == true ? 'Câu hỏi thường gặp và hỗ trợ' : 'FAQs and support'),
-                        trailing: const Icon(Icons.arrow_forward_ios),
-                        onTap: () {
-                          Fluttertoast.showToast(
-                            msg: l10n?.isVietnamese == true ? 'Tính năng trợ giúp sẽ được thêm sau' : 'Help feature coming soon',
-                            backgroundColor: AppColors.warning,
-                            textColor: Colors.white,
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.info_outline, color: AppColors.grey),
-                        title: Text(l10n?.aboutUs ?? 'Về ứng dụng'),
-                        subtitle: Text(l10n?.isVietnamese == true ? 'Thông tin phiên bản và nhà phát triển' : 'Version info and developer'),
-                        trailing: const Icon(Icons.arrow_forward_ios),
-                        onTap: () {
-                          showAboutDialog(
-                            context: context,
-                            applicationName: l10n?.appName ?? 'Lalamove',
-                            applicationVersion: '1.0.0',
-                            applicationLegalese: '© 2024 Food Delivery App',
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.logout, color: AppColors.danger),
-                        title: Text(l10n?.logout ?? 'Đăng xuất'),
-                        subtitle: Text(l10n?.isVietnamese == true ? 'Đăng xuất khỏi tài khoản' : 'Sign out of your account'),
-                        trailing: const Icon(Icons.arrow_forward_ios),
-                        onTap: _logout,
                       ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr(context, 'Số di động', 'Mobile number'),
+                    style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                _maskPhone(context, phone),
+                style: const TextStyle(fontSize: 15, color: AppColors.dark),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(Icons.chevron_right, color: AppColors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmailRow(String email) {
+    return InkWell(
+      onTap: () => _openEmailUpdate(email),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr(context, 'E-mail', 'Email'),
+                    style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                  ),
                 ),
+                Text(
+                  _maskEmail(context, email),
+                  style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.chevron_right, color: AppColors.grey),
               ],
             ),
-          );
-        },
+            const SizedBox(height: 6),
+            Text(
+              tr(
+                context,
+                'Để đăng nhập vào tài khoản của bạn và nhận bản tin.',
+                'Used to sign in to your account and receive newsletters.',
+              ),
+              style: TextStyle(fontSize: 12.5, color: Colors.grey[500]),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-

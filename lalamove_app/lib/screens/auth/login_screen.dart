@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/remember_me_service.dart';
 import '../../utils/constants.dart';
 import '../../l10n/app_localizations.dart';
 import '../customer/home/home_screen.dart' as customer_home;
 import '../intake/home/home_screen.dart' as intake_home;
 import '../admin/admin_management_screen.dart';
 import 'register_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,8 +21,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _rememberMeService = RememberMeService();
   bool _obscurePassword = true;
   bool _biometricAvailable = false;
+  bool _rememberMe = false;
   String _biometricType = 'Sinh trắc học';
 
   @override
@@ -29,7 +33,19 @@ class _LoginScreenState extends State<LoginScreen> {
     // Use addPostFrameCallback to ensure widget is fully built
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkBiometricAvailability();
+      _loadRememberedCredentials();
     });
+  }
+
+  Future<void> _loadRememberedCredentials() async {
+    final credentials = await _rememberMeService.getCredentials();
+    if (credentials != null && mounted) {
+      setState(() {
+        _emailController.text = credentials['email']!;
+        _passwordController.text = credentials['password']!;
+        _rememberMe = true;
+      });
+    }
   }
 
   @override
@@ -187,6 +203,16 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (success && authProvider.user != null) {
+      // Save or clear remembered credentials based on checkbox state
+      if (_rememberMe) {
+        await _rememberMeService.save(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      } else {
+        await _rememberMeService.clear();
+      }
+
       // Prompt to enable biometric if not already enabled
       await _promptEnableBiometric();
       
@@ -315,7 +341,56 @@ class _LoginScreenState extends State<LoginScreen> {
                     },
                   ),
                   
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.sm),
+
+                  // Remember me checkbox + Forgot password link
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Checkbox(
+                          value: _rememberMe,
+                          activeColor: AppColors.primary,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (value) {
+                            setState(() => _rememberMe = value ?? false);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() => _rememberMe = !_rememberMe);
+                          },
+                          child: Text(
+                            'Nhớ tài khoản & mật khẩu',
+                            style: AppTextStyles.bodyMedium,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ForgotPasswordScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          l10n?.forgotPassword ?? 'Quên mật khẩu?',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.md),
                   
                   // Login button
                   Consumer<AuthProvider>(

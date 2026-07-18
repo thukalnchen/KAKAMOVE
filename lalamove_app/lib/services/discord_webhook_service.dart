@@ -6,9 +6,10 @@ import '../utils/constants.dart';
 /// Service for sending notifications to Discord via webhooks
 /// Sends order creation alerts with QR codes to Discord channel
 class DiscordWebhookService {
-  // Discord webhook URL - Configured and ready to use!
-  // Get webhook from: Discord Server → Edit Channel → Integrations → Webhooks
-  static const String _webhookUrl = 'https://discord.com/api/webhooks/1442900676475617292/dnEzdugIyfP2LMwNo0eKFXFp5RtNMMwI4cH0d1LbdK0i8mFJJMOL9HHXBSrlt02QiwsG';
+  // Discord webhook URL
+  // Paste your webhook here (Discord → Channel → Integrations → Webhooks).
+  // Leave placeholder to disable Discord notifications.
+  static const String _webhookUrl = 'YOUR_DISCORD_WEBHOOK_URL_HERE';
   
   // Enable/disable Discord notifications
   static const bool _enabled = true;

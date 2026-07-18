@@ -3,8 +3,12 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/order_provider.dart';
 import '../../../providers/notification_provider.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
 import '../../common/notifications/notification_history_screen.dart';
+import '../orders/orders_screen.dart';
+import '../profile/profile_screen.dart';
 import 'lalamove_home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -15,9 +19,19 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _currentIndex = 0;
+  late PageController _pageController;
+
+  final List<Widget> _screens = [
+    const LalamoveHomeTab(),
+    const OrdersScreen(),
+    const ProfileScreen(),
+  ];
+
   @override
   void initState() {
     super.initState();
+    _pageController = PageController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserOrders();
       _loadNotifications();
@@ -34,6 +48,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadUserOrders() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final orderProvider = Provider.of<OrderProvider>(context, listen: false);
@@ -43,9 +63,63 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _onTabTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const LalamoveHomeTab();
+    return Scaffold(
+      body: PageView(
+        controller: _pageController,
+        onPageChanged: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        children: _screens,
+      ),
+      bottomNavigationBar: Builder(
+        builder: (context) {
+          final l10n = AppLocalizations.of(context);
+          return BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            currentIndex: _currentIndex,
+            onTap: _onTabTapped,
+            selectedItemColor: AppColors.primary,
+            unselectedItemColor: AppColors.grey,
+            backgroundColor: Colors.white,
+            elevation: 8,
+            selectedFontSize: 12,
+            unselectedFontSize: 11,
+            items: [
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.home_outlined),
+                activeIcon: const Icon(Icons.home),
+                label: l10n?.home ?? tr(context, 'Trang chủ', 'Home'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.receipt_long_outlined),
+                activeIcon: const Icon(Icons.receipt_long),
+                label: l10n?.myOrders ?? tr(context, 'Đơn hàng', 'Orders'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.person_outline),
+                activeIcon: const Icon(Icons.person),
+                label: l10n?.profile ?? tr(context, 'Tài khoản', 'Account'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -114,6 +188,9 @@ class HomeTab extends StatelessWidget {
             // Welcome Section
             Consumer<AuthProvider>(
               builder: (context, authProvider, child) {
+                final guestLabel = tr(context, 'Khách', 'Guest');
+                final userName = authProvider.user?['full_name'] ?? guestLabel;
+
                 return Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
@@ -155,7 +232,7 @@ class HomeTab extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Xin chào, ${authProvider.user?['full_name'] ?? 'Khách'}!',
+                                  tr(context, 'Xin chào, $userName!', 'Hello, $userName!'),
                                   style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.bold,
@@ -163,9 +240,10 @@ class HomeTab extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Giao hàng nhanh, mọi lúc mọi nơi',
-                                  style: TextStyle(
+                                Text(
+                                  tr(context, 'Giao hàng nhanh, mọi lúc mọi nơi',
+                                      'Fast delivery, anytime anywhere'),
+                                  style: const TextStyle(
                                     fontSize: 14,
                                     color: Colors.white,
                                     fontWeight: FontWeight.w500,
@@ -184,9 +262,9 @@ class HomeTab extends StatelessWidget {
             const SizedBox(height: 24),
             
             // Quick Actions
-            const Text(
-              'Dịch vụ giao hàng',
-              style: TextStyle(
+            Text(
+              tr(context, 'Dịch vụ giao hàng', 'Delivery services'),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: AppColors.dark,
@@ -199,8 +277,8 @@ class HomeTab extends StatelessWidget {
                 Expanded(
                   child: _QuickActionCard(
                     icon: Icons.add_box_rounded,
-                    title: 'Tạo đơn giao hàng',
-                    subtitle: 'Gửi hàng ngay',
+                    title: tr(context, 'Tạo đơn giao hàng', 'Create delivery order'),
+                    subtitle: tr(context, 'Gửi hàng ngay', 'Ship now'),
                     color: AppColors.primary,
                     onTap: () {
                       Navigator.pushNamed(context, '/create-order');
@@ -211,8 +289,8 @@ class HomeTab extends StatelessWidget {
                 Expanded(
                   child: _QuickActionCard(
                     icon: Icons.receipt_long_rounded,
-                    title: 'Đơn hàng',
-                    subtitle: 'Lịch sử đơn hàng',
+                    title: tr(context, 'Đơn hàng', 'Orders'),
+                    subtitle: tr(context, 'Lịch sử đơn hàng', 'Order history'),
                     color: AppColors.success,
                     onTap: () {
                       Navigator.pushNamed(context, '/orders');
@@ -228,8 +306,8 @@ class HomeTab extends StatelessWidget {
                 Expanded(
                   child: _QuickActionCard(
                     icon: Icons.local_shipping_rounded,
-                    title: 'Theo dõi',
-                    subtitle: 'Xem vị trí đơn hàng',
+                    title: tr(context, 'Theo dõi', 'Track'),
+                    subtitle: tr(context, 'Xem vị trí đơn hàng', 'View order location'),
                     color: AppColors.warning,
                     onTap: () {
                       Navigator.pushNamed(context, '/tracking');
@@ -240,8 +318,8 @@ class HomeTab extends StatelessWidget {
                 Expanded(
                   child: _QuickActionCard(
                     icon: Icons.person_rounded,
-                    title: 'Tài khoản',
-                    subtitle: 'Thông tin cá nhân',
+                    title: tr(context, 'Tài khoản', 'Account'),
+                    subtitle: tr(context, 'Thông tin cá nhân', 'Personal info'),
                     color: AppColors.secondary,
                     onTap: () {
                       Navigator.pushNamed(context, '/profile');
@@ -256,9 +334,9 @@ class HomeTab extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Đơn hàng gần đây',
-                  style: TextStyle(
+                Text(
+                  tr(context, 'Đơn hàng gần đây', 'Recent orders'),
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: AppColors.dark,
@@ -268,7 +346,7 @@ class HomeTab extends StatelessWidget {
                   onPressed: () {
                     Navigator.pushNamed(context, '/orders');
                   },
-                  child: const Text('Xem tất cả'),
+                  child: Text(tr(context, 'Xem tất cả', 'View all')),
                 ),
               ],
             ),
@@ -307,7 +385,7 @@ class HomeTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          'Chưa có đơn hàng nào',
+                          tr(context, 'Chưa có đơn hàng nào', 'No orders yet'),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -316,7 +394,8 @@ class HomeTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Hãy tạo đơn giao hàng đầu tiên của bạn',
+                          tr(context, 'Hãy tạo đơn giao hàng đầu tiên của bạn',
+                              'Create your first delivery order'),
                           style: TextStyle(
                             fontSize: 14,
                             color: AppColors.grey,
@@ -328,7 +407,7 @@ class HomeTab extends StatelessWidget {
                             Navigator.pushNamed(context, '/create-order');
                           },
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Tạo đơn giao hàng'),
+                          label: Text(tr(context, 'Tạo đơn giao hàng', 'Create delivery order')),
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                           ),
@@ -363,7 +442,8 @@ class HomeTab extends StatelessWidget {
                           ),
                         ),
                         title: Text(
-                          order['restaurant_name'] ?? 'Người gửi',
+                          order['restaurant_name'] ??
+                              tr(context, 'Người gửi', 'Sender'),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -372,7 +452,8 @@ class HomeTab extends StatelessWidget {
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            'Mã: ${order['order_number']}',
+                            tr(context, 'Mã: ${order['order_number']}',
+                                'ID: ${order['order_number']}'),
                             style: TextStyle(
                               color: AppColors.grey,
                               fontSize: 13,

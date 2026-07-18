@@ -380,6 +380,7 @@ class AuthProvider with ChangeNotifier {
         body: json.encode(updates),
       );
       
+      print('📥 Update profile: Status ${response.statusCode}');
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['status'] == 'success') {
@@ -389,6 +390,9 @@ class AuthProvider with ChangeNotifier {
           _safeNotifyListeners();
           return true;
         }
+      } else {
+        print('❌ Update profile failed: ${response.body}');
+        _errorMessage = 'Lỗi khi cập nhật thông tin';
       }
     } catch (e) {
       print('❌ Update profile error: $e');
@@ -398,5 +402,119 @@ class AuthProvider with ChangeNotifier {
     _isLoading = false;
     _safeNotifyListeners();
     return false;
+  }
+
+  // Đổi mật khẩu đăng nhập (đã xác thực qua JWT, không cần mật khẩu cũ)
+  Future<bool> changePassword(String newPassword) async {
+    if (_token == null) return false;
+
+    _isLoading = true;
+    _errorMessage = null;
+    _safeNotifyListeners();
+
+    try {
+      final response = await http.put(
+        Uri.parse('${AppConfig.apiBaseUrl}/users/password'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_token',
+        },
+        body: json.encode({'new_password': newPassword}),
+      );
+
+      final data = json.decode(response.body);
+      _isLoading = false;
+
+      if (response.statusCode == 200 && data['status'] == 'success') {
+        _safeNotifyListeners();
+        return true;
+      }
+
+      _errorMessage = data['message'] ?? 'Đổi mật khẩu thất bại';
+      _safeNotifyListeners();
+      return false;
+    } catch (e) {
+      print('❌ Change password error: $e');
+      _isLoading = false;
+      _errorMessage = 'Lỗi kết nối: ${e.toString()}';
+      _safeNotifyListeners();
+      return false;
+    }
+  }
+
+  // ===== QUÊN MẬT KHẨU (gửi mã OTP qua email) =====
+
+  // Gửi yêu cầu quên mật khẩu, backend sẽ gửi mã OTP về email
+  Future<bool> forgotPassword(String email) async {
+    _isLoading = true;
+    _errorMessage = null;
+    _safeNotifyListeners();
+
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConfig.apiBaseUrl}${ApiEndpoints.forgotPassword}'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email}),
+      );
+
+      final data = json.decode(response.body);
+      _isLoading = false;
+
+      if (response.statusCode == 200 && data['status'] == 'success') {
+        _safeNotifyListeners();
+        return true;
+      }
+
+      _errorMessage = data['message'] ?? 'Không thể gửi mã xác nhận';
+      _safeNotifyListeners();
+      return false;
+    } catch (e) {
+      print('❌ Forgot password error: $e');
+      _isLoading = false;
+      _errorMessage = 'Lỗi kết nối: ${e.toString()}';
+      _safeNotifyListeners();
+      return false;
+    }
+  }
+
+  // Xác nhận mã OTP và đặt mật khẩu mới
+  Future<bool> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    _safeNotifyListeners();
+
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConfig.apiBaseUrl}${ApiEndpoints.resetPassword}'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'email': email,
+          'otp': otp,
+          'new_password': newPassword,
+        }),
+      );
+
+      final data = json.decode(response.body);
+      _isLoading = false;
+
+      if (response.statusCode == 200 && data['status'] == 'success') {
+        _safeNotifyListeners();
+        return true;
+      }
+
+      _errorMessage = data['message'] ?? 'Đặt lại mật khẩu thất bại';
+      _safeNotifyListeners();
+      return false;
+    } catch (e) {
+      print('❌ Reset password error: $e');
+      _isLoading = false;
+      _errorMessage = 'Lỗi kết nối: ${e.toString()}';
+      _safeNotifyListeners();
+      return false;
+    }
   }
 }

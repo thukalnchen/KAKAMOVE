@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
 import 'dart:io' show Platform;
+import 'currency_formatter.dart';
 
 // ===== APP CONFIG =====
 enum Environment { development, staging, production }
@@ -123,7 +124,7 @@ class AppConstants {
   // API Endpoints
   static const String loginEndpoint = '/auth/login';
   static const String registerEndpoint = '/auth/register';
-  static const String profileEndpoint = '/auth/profile';
+  static const String profileEndpoint = '/users/profile';
   static const String ordersEndpoint = '/orders';
   static const String trackingEndpoint = '/tracking';
   
@@ -306,9 +307,7 @@ class AppValidators {
 
 // ===== APP UTILS =====
 class AppUtils {
-  static String formatCurrency(double amount) {
-    return '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}đ';
-  }
+  static String formatCurrency(double amount) => formatVnd(amount);
   
   static String formatDateTime(DateTime dateTime) {
     return '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
@@ -365,7 +364,10 @@ class AppUtils {
 class ApiEndpoints {
   static const String login = '/auth/login';
   static const String register = '/auth/register';
-  static const String profile = '/auth/profile';
+  // Protected via /api/users (authenticateToken); /auth/profile has no auth middleware
+  static const String profile = '/users/profile';
+  static const String forgotPassword = '/auth/forgot-password';
+  static const String resetPassword = '/auth/reset-password';
   static const String orders = '/orders';
   static const String tracking = '/tracking';
   static const String warehouse = '/warehouse';

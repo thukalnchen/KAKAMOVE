@@ -25,8 +25,8 @@ class AIService {
 
     try {
       this.genAI = new GoogleGenerativeAI(apiKey);
-      // Use gemini-2.0-flash model (latest stable)
-      this.model = this.genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+      // Model text nhanh, phù hợp free-tier. Đổi model nếu Google cập nhật tên.
+      this.model = this.genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
       this.isInitialized = true;
       console.log('✅ Gemini AI Service initialized successfully');
     } catch (error) {

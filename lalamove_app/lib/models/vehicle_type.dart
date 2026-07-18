@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/tr.dart';
+
 class VehicleType {
   final String id;
   final String name;
@@ -36,6 +38,27 @@ class VehicleType {
     if (id == 'pickup') return const Color(0xFF00897B);
     return const Color(0xFFE64A19);
   }
+
+  String displayName(BuildContext context) =>
+      tr(context, name, VehicleData.englishNameById[id] ?? name);
+
+  String displayDescription(BuildContext context) =>
+      tr(context, description, VehicleData.englishPhrase(description));
+
+  String displayAvailability(BuildContext context) =>
+      tr(context, availability, VehicleData.englishPhrase(availability));
+
+  String displayDimensions(BuildContext context) => tr(
+        context,
+        dimensions,
+        dimensions.replaceAll('Mét', 'm').replaceAll('mét', 'm'),
+      );
+
+  String displayMaxWeight(BuildContext context) => tr(
+        context,
+        maxWeight,
+        maxWeight.replaceAll('Tối đa', 'Max'),
+      );
 }
 
 class AdditionalService {
@@ -52,6 +75,16 @@ class AdditionalService {
     this.description,
     this.isPercentage = false,
   });
+
+  static const englishNameById = <String, String>{
+    'helper': 'Loading helper',
+    'round_trip': 'Round trip',
+    'extra_weight': 'Overload surcharge',
+    'train_station': 'Delivery to train station/bus terminal (gate fee included)',
+  };
+
+  String displayName(BuildContext context) =>
+      tr(context, name, englishNameById[id] ?? name);
 }
 
 // ─── Đường dẫn asset xe ──────────────────────────────────────────────────────
@@ -66,6 +99,51 @@ class _A {
 }
 
 class VehicleData {
+  static const englishPhrases = <String, String>{
+    'Hoạt động mọi khung giờ': 'Available all day',
+    'Sẵn sàng ngay': 'Ready now',
+    'Hàng hoá trị giá đến 3 triệu VND, không thu hộ COD':
+        'Goods up to 3 million VND, no COD',
+    'Phù hợp hàng cồng kềnh, có baga/càng chở hàng':
+        'Suitable for bulky items with rack',
+    'Phù hợp hàng cồng kềnh, không sợ mưa nắng':
+        'Suitable for bulky items, weather-protected',
+    'Thuê xe theo giờ, tối thiểu 3 giờ': 'Hourly rental, 3-hour minimum',
+  };
+
+  static String englishPhrase(String vi) => englishPhrases[vi] ?? vi;
+
+  static const englishNameById = <String, String>{
+    'motorcycle': 'Motorcycle',
+    'motorcycle_rack': 'Motorcycle with Rack',
+    'van_500': 'Van 500 kg',
+    'van_750': 'Van 750 kg',
+    'van_1000': 'Van 1000 kg',
+    'pickup': 'Pickup Truck',
+    'truck_500': 'Truck 500 kg',
+    'truck_750': 'Truck 750 kg',
+    'truck_1000': 'Truck 1000 kg',
+    'truck_1250': 'Truck 1250 kg',
+    'truck_1500': 'Truck 1500 kg',
+    'truck_2000': 'Truck 2000 kg',
+    'truck_2500': 'Truck 2500 kg',
+    'truck_3500': 'Truck 3500 kg',
+    'truck_5000': 'Truck 5000 kg',
+    'truck_8000': 'Truck 8000 kg',
+    'truck_15000': 'Truck 15000 kg',
+    'truck_18000': 'Truck 18000 kg',
+    'van_500_3h': 'Van 500 kg\n3H Package',
+    'van_750_3h': 'Van 750 kg\n3H Package',
+    'van_1000_3h': 'Van 1000 kg\n3H Package',
+    'truck_500_3h': 'Truck 500 kg\n3H Package',
+    'truck_1000_3h': 'Truck 1000 kg\n3H Package',
+    'truck_1250_3h': 'Truck 1250 kg\n3H Package',
+    'truck_1500_3h': 'Truck 1500 kg\n3H Package',
+    'truck_2000_3h': 'Truck 2000 kg\n3H Package',
+    'truck_2500_3h': 'Truck 2500 kg\n3H Package',
+    'truck_3500_3h': 'Truck 3500 kg\n3H Package',
+  };
+
   // ── Dịch vụ phụ trợ dùng chung ──────────────────────────────────────────────
   static final _helper50  = AdditionalService(id: 'helper', name: 'Người hỗ trợ bốc xếp', price: 50000);
   static final _helper60  = AdditionalService(id: 'helper', name: 'Người hỗ trợ bốc xếp', price: 60000);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../utils/constants.dart';
 import '../services/qr_service.dart';
 import '../services/discord_webhook_service.dart';
+import '../services/session_manager.dart';
 
 class OrderProvider with ChangeNotifier {
   bool _isLoading = false;
@@ -119,6 +120,10 @@ class OrderProvider with ChangeNotifier {
           _error = data['message'] ?? 'Tạo đơn hàng thất bại';
           print('❌ createOrder: ${_error}');
         }
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        _error = 'Phiên đăng nhập đã hết hạn';
+        print('❌ createOrder: HTTP ${response.statusCode} - ${_error}');
+        SessionManager.handleSessionExpired();
       } else {
         final data = json.decode(response.body);
         _error = data['message'] ?? 'Tạo đơn hàng thất bại';
@@ -175,6 +180,10 @@ class OrderProvider with ChangeNotifier {
           _error = data['message'] ?? 'Lấy danh sách đơn hàng thất bại';
           print('❌ getOrders: Error - $_error');
         }
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        _error = 'Phiên đăng nhập đã hết hạn';
+        print('❌ getOrders: HTTP ${response.statusCode} - $_error');
+        SessionManager.handleSessionExpired();
       } else {
         final data = json.decode(response.body);
         _error = data['message'] ?? 'Lấy danh sách đơn hàng thất bại';
@@ -213,6 +222,9 @@ class OrderProvider with ChangeNotifier {
         } else {
           _error = data['message'] ?? 'Lấy chi tiết đơn hàng thất bại';
         }
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        _error = 'Phiên đăng nhập đã hết hạn';
+        SessionManager.handleSessionExpired();
       } else {
         final data = json.decode(response.body);
         _error = data['message'] ?? 'Lấy chi tiết đơn hàng thất bại';
@@ -289,6 +301,9 @@ class OrderProvider with ChangeNotifier {
         }
       } else if (response.statusCode == 404) {
         _error = 'Không tìm thấy đơn hàng hoặc bạn không có quyền hủy đơn này';
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        _error = 'Phiên đăng nhập đã hết hạn';
+        SessionManager.handleSessionExpired();
       } else {
         _error = data['message'] ?? 'Hủy đơn hàng thất bại';
       }

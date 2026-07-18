@@ -74,6 +74,24 @@ const createTables = async () => {
       END $$;
     `);
 
+    // Add columns for "forgot password" OTP flow (hashed OTP + expiry)
+    await pool.query(`
+      DO $$
+      BEGIN
+        BEGIN
+          ALTER TABLE users ADD COLUMN reset_password_otp VARCHAR(255);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE users ADD COLUMN reset_password_expires TIMESTAMP;
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+      END $$;
+    `);
+
     // Delivery areas table
     await pool.query(`
       CREATE TABLE IF NOT EXISTS delivery_areas (
@@ -326,6 +344,55 @@ const createTables = async () => {
         EXCEPTION
           WHEN duplicate_column THEN NULL;
         END;
+
+        -- Lalamove-style delivery order fields (customer app: createOrder)
+        BEGIN
+          ALTER TABLE orders ADD COLUMN customer_estimated_size VARCHAR(20);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN customer_requested_vehicle VARCHAR(20);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN sender_name VARCHAR(255);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN sender_phone VARCHAR(20);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN receiver_name VARCHAR(255);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN receiver_phone VARCHAR(20);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN pickup_location TEXT;
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN delivery_location TEXT;
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
       END $$;
     `);
 
@@ -428,6 +495,70 @@ const createTables = async () => {
       END $$;
     `);
 
+    // Notifications table
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(255) NOT NULL,
+        body TEXT NOT NULL,
+        type VARCHAR(50) DEFAULT 'general',
+        reference_id INTEGER,
+        data JSONB DEFAULT '{}',
+        is_read BOOLEAN DEFAULT false,
+        read_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Complaints tables
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS complaints (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        complaint_type VARCHAR(50) NOT NULL,
+        subject VARCHAR(255) NOT NULL,
+        description TEXT NOT NULL,
+        priority VARCHAR(20) DEFAULT 'medium',
+        status VARCHAR(20) DEFAULT 'open',
+        evidence_images JSONB DEFAULT '[]',
+        resolution_note TEXT,
+        resolved_at TIMESTAMP,
+        resolved_by INTEGER REFERENCES users(id),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS complaint_responses (
+        id SERIAL PRIMARY KEY,
+        complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        user_role VARCHAR(20) NOT NULL,
+        message TEXT NOT NULL,
+        attachments JSONB DEFAULT '[]',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // System audit logs
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS system_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        action VARCHAR(100) NOT NULL,
+        target_type VARCHAR(50),
+        target_id INTEGER,
+        ip_address VARCHAR(45),
+        user_agent TEXT,
+        details JSONB DEFAULT '{}',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     // Create indexes for better performance
     await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
@@ -441,6 +572,23 @@ const createTables = async () => {
       CREATE INDEX IF NOT EXISTS idx_shipper_locations_shipper_id ON shipper_locations(shipper_id);
       CREATE INDEX IF NOT EXISTS idx_shipper_locations_order_id ON shipper_locations(order_id);
       CREATE INDEX IF NOT EXISTS idx_shipper_locations_created_at ON shipper_locations(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+      CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+      CREATE INDEX IF NOT EXISTS idx_notifications_type ON notifications(type);
+      CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_is_read ON notifications(user_id, is_read);
+      CREATE INDEX IF NOT EXISTS idx_complaints_user_id ON complaints(user_id);
+      CREATE INDEX IF NOT EXISTS idx_complaints_order_id ON complaints(order_id);
+      CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status);
+      CREATE INDEX IF NOT EXISTS idx_complaints_priority ON complaints(priority);
+      CREATE INDEX IF NOT EXISTS idx_complaints_created_at ON complaints(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_complaint_responses_complaint_id ON complaint_responses(complaint_id);
+      CREATE INDEX IF NOT EXISTS idx_complaint_responses_created_at ON complaint_responses(created_at ASC);
+      CREATE INDEX IF NOT EXISTS idx_system_logs_user_id ON system_logs(user_id);
+      CREATE INDEX IF NOT EXISTS idx_system_logs_action ON system_logs(action);
+      CREATE INDEX IF NOT EXISTS idx_system_logs_target ON system_logs(target_type, target_id);
+      CREATE INDEX IF NOT EXISTS idx_system_logs_created_at ON system_logs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_system_logs_user_action ON system_logs(user_id, action);
     `);
 
     console.log('✅ Database tables created successfully');

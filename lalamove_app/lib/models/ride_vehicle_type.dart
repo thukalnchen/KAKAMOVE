@@ -1,6 +1,10 @@
 // ride_vehicle_type.dart
 // Danh sách xe dịch vụ Di chuyển (chở khách)
 
+import 'package:flutter/widgets.dart';
+
+import '../utils/tr.dart';
+
 class RideVehicleType {
   final String id;
   final String name;
@@ -17,6 +21,9 @@ class RideVehicleType {
     required this.capacity,
     required this.availability,
   });
+
+  String displayName(BuildContext context) =>
+      tr(context, name, RideVehicleData.englishNameById[id] ?? name);
 }
 
 class _R {
@@ -27,6 +34,13 @@ class _R {
 }
 
 class RideVehicleData {
+  static const englishNameById = <String, String>{
+    'ride_motorbike': 'Motorcycle (Passenger)',
+    'ride_scooter': 'Scooter (Passenger)',
+    'ride_car4': '4-Seat Car',
+    'ride_van7': '7-Seat Car',
+  };
+
   static final List<RideVehicleType> vehicles = [
     RideVehicleType(
       id: 'ride_motorbike',

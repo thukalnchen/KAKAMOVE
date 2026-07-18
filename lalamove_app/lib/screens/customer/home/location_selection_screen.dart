@@ -1,13 +1,18 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:geolocator/geolocator.dart';
-import '../../../utils/constants.dart';
-import '../../../services/maps_service.dart';
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+
+import '../../../services/maps_service.dart';
+import '../../../services/saved_address_store.dart';
+import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
+import 'address_detail_screen.dart';
+import 'saved_addresses_screen.dart';
+
+/// Bước 1 — tìm kiếm / chọn nhanh vị trí (vị trí hiện tại, đã lưu, lịch sử).
 class LocationSelectionScreen extends StatefulWidget {
-  final String locationType; // 'pickup' or 'dropoff'
+  final String locationType; // 'pickup', 'dropoff' hoặc 'stop'
   final String? currentLocation;
   final double? currentLat;
   final double? currentLng;
@@ -21,75 +26,50 @@ class LocationSelectionScreen extends StatefulWidget {
   });
 
   @override
-  State<LocationSelectionScreen> createState() => _LocationSelectionScreenState();
+  State<LocationSelectionScreen> createState() =>
+      _LocationSelectionScreenState();
 }
 
 class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String? _selectedAddress;
-  double? _selectedLat;
-  double? _selectedLng;
-  
-  final MapController _mapController = MapController();
-  LatLng _currentPosition = LatLng(10.8231, 106.6297); // Default: Ho Chi Minh City
-  final List<Marker> _markers = [];
-  bool _isLoadingLocation = false;
-  
-  final List<Map<String, dynamic>> _savedAddresses = [
-    {
-      'name': 'Đại học Huflit',
-      'address': '190-192 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3, TP.HCM',
-      'lat': 10.7829,
-      'lng': 106.6893,
-    },
-    {
-      'name': 'Landmark 81',
-      'address': '720A Đ. Điện Biên Phủ, Vinhomes Tân Cảng, Bình Thạnh, TP.HCM',
-      'lat': 10.7946,
-      'lng': 106.7218,
-    },
-    {
-      'name': '373/155 Lý Thường Kiệt',
-      'address': '373/155 Lý Thường Kiệt, Phường 9, Tân Bình, Hồ Chí Minh 700000, Vietnam',
-      'lat': 10.7987,
-      'lng': 106.6525,
-    },
-    {
-      'name': 'HQC Hóc Môn',
-      'address': 'Khu công nghiệp Tân Tạo, Hóc Môn, Hồ Chí Minh',
-      'lat': 10.8627,
-      'lng': 106.5948,
-    },
-  ];
 
-  final List<Map<String, dynamic>> _recentLocations = [
-    {
-      'name': 'HQC Hóc Môn',
-      'address': 'Khu công nghiệp Tân Tạo, Hóc Môn, Hồ Chí Minh',
-      'lat': 10.8627,
-      'lng': 106.5948,
-    },
-  ];
+  bool? _locationPermissionGranted; // null = chưa kiểm tra xong
+  bool _isLoadingCurrentLocation = false;
+  double? _currentLat;
+  double? _currentLng;
+  String? _currentAddressLabel;
 
   List<Map<String, dynamic>> _searchResults = [];
   bool _isSearching = false;
   Timer? _debounce;
+
+  static const List<Map<String, dynamic>> _recentLocations = [
+    {
+      'name': 'HQC Hóc Môn',
+      'address': 'Khu công nghiệp Tân Tạo, Hóc Môn, Hồ Chí Minh',
+      'lat': 10.8627,
+      'lng': 106.5948,
+    },
+  ];
+
+  String _hintText(BuildContext context) {
+    switch (widget.locationType) {
+      case 'dropoff':
+        return tr(context, 'Đến', 'To');
+      case 'stop':
+        return tr(context, 'Điểm dừng', 'Stop');
+      default:
+        return tr(context, 'Từ', 'From');
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     if (widget.currentLocation != null) {
       _searchController.text = widget.currentLocation!;
-      _selectedAddress = widget.currentLocation!;
     }
-    if (widget.currentLat != null && widget.currentLng != null) {
-      _selectedLat = widget.currentLat;
-      _selectedLng = widget.currentLng;
-      _currentPosition = LatLng(widget.currentLat!, widget.currentLng!);
-      _addMarker(_currentPosition);
-    } else {
-      _getCurrentLocation();
-    }
+    _checkLocationPermission();
   }
 
   @override
@@ -99,88 +79,98 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     super.dispose();
   }
 
-  Future<void> _getCurrentLocation() async {
-    setState(() {
-      _isLoadingLocation = true;
-    });
+  Future<void> _checkLocationPermission() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    LocationPermission permission = await Geolocator.checkPermission();
 
+    // Tự động hiện popup xin quyền vị trí của hệ điều hành/trình duyệt ngay
+    // khi vào màn hình (nếu chưa từng cấp/từ chối vĩnh viễn), không cần
+    // người dùng phải nhấn vào banner trước.
+    if (serviceEnabled && permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    final granted = serviceEnabled &&
+        (permission == LocationPermission.always ||
+            permission == LocationPermission.whileInUse);
+
+    if (!mounted) return;
+    setState(() => _locationPermissionGranted = granted);
+
+    if (granted) {
+      _fetchCurrentLocationLabel();
+    }
+  }
+
+  Future<void> _fetchCurrentLocationLabel() async {
+    setState(() => _isLoadingCurrentLocation = true);
     try {
       final position = await GoogleMapsService.getCurrentLocation();
       if (position != null) {
-        final latLng = LatLng(position.latitude, position.longitude);
-        setState(() {
-          _currentPosition = latLng;
-          _selectedLat = position.latitude;
-          _selectedLng = position.longitude;
-        });
-        _addMarker(latLng);
-        _mapController.move(latLng, 15);
-        
-        // Get address from coordinates using Nominatim
         final address = await GoogleMapsService.getAddressFromCoordinates(
           position.latitude,
           position.longitude,
         );
-        if (address != null) {
-          setState(() {
-            _selectedAddress = address;
-            _searchController.text = address;
-          });
-        }
+        if (!mounted) return;
+        setState(() {
+          _currentLat = position.latitude;
+          _currentLng = position.longitude;
+          _currentAddressLabel = address;
+        });
       }
     } catch (e) {
-      debugPrint('Error getting location: $e');
+      debugPrint('Error getting current location: $e');
     } finally {
-      setState(() {
-        _isLoadingLocation = false;
-      });
+      if (mounted) setState(() => _isLoadingCurrentLocation = false);
     }
   }
 
-  void _addMarker(LatLng position) {
-    setState(() {
-      _markers.clear();
-      _markers.add(
-        Marker(
-          width: 40,
-          height: 40,
-          point: position,
-          child: const Icon(
-            Icons.location_on,
-            color: AppColors.primary,
-            size: 40,
-          ),
-        ),
-      );
-    });
+  Future<void> _onTapCurrentLocation() async {
+    if (_locationPermissionGranted != true) {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final granted = serviceEnabled &&
+          (permission == LocationPermission.always ||
+              permission == LocationPermission.whileInUse);
+
+      if (!mounted) return;
+      setState(() => _locationPermissionGranted = granted);
+
+      if (granted) {
+        await _fetchCurrentLocationLabel();
+      }
+      // Chỉ bật quyền + xác định vị trí ở lần nhấn này.
+      // Không tự chuyển trang — người dùng cần nhấn lại lần nữa để vào chi tiết.
+      return;
+    }
+
+    if (_currentLat == null || _currentLng == null) return;
+
+    _goToAddressDetail(
+      lat: _currentLat!,
+      lng: _currentLng!,
+      address: _currentAddressLabel ?? '',
+    );
   }
 
-  Future<void> _onMapTapped(LatLng position) async {
-    _addMarker(position);
-    setState(() {
-      _selectedLat = position.latitude;
-      _selectedLng = position.longitude;
-      _isLoadingLocation = true;
-    });
-
-    // Get address from tapped coordinates
-    final address = await GoogleMapsService.getAddressFromCoordinates(
-      position.latitude,
-      position.longitude,
+  Future<void> _openSavedAddresses() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SavedAddressesScreen(locationType: widget.locationType),
+      ),
     );
-    
-    setState(() {
-      if (address != null) {
-        _selectedAddress = address;
-        _searchController.text = address;
-      }
-      _isLoadingLocation = false;
-    });
+    if (result is Map<String, dynamic> && mounted) {
+      Navigator.pop(context, result);
+    }
   }
 
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
-    
+
     if (query.isEmpty) {
       setState(() {
         _searchResults = [];
@@ -189,256 +179,284 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
       return;
     }
 
-    setState(() {
-      _isSearching = true;
-    });
+    setState(() => _isSearching = true);
 
     _debounce = Timer(const Duration(milliseconds: 500), () async {
-      // Try Google Places API first
       final suggestions = await GoogleMapsService.getAddressSuggestions(query);
-      
+      if (!mounted) return;
+
       if (suggestions.isNotEmpty) {
-        if (mounted) {
-          setState(() {
-            _searchResults = suggestions;
-            _isSearching = false;
-          });
-        }
+        setState(() {
+          _searchResults = suggestions;
+          _isSearching = false;
+        });
       } else {
-        // Fallback: search in saved addresses
-        final filtered = _savedAddresses
-            .where((addr) =>
-                addr['name']!.toLowerCase().contains(query.toLowerCase()) ||
-                addr['address']!.toLowerCase().contains(query.toLowerCase()))
-            .toList();
-        if (mounted) {
-          setState(() {
-            _searchResults = filtered.map((addr) => {
-              'main_text': addr['name'],
-              'secondary_text': addr['address'],
-              'place_id': null,
-              'lat': addr['lat'],
-              'lng': addr['lng'],
-            }).toList();
-            _isSearching = false;
-          });
-        }
+        final filtered = SavedAddressStore.all.where((addr) =>
+            addr.name.toLowerCase().contains(query.toLowerCase()) ||
+            addr.address.toLowerCase().contains(query.toLowerCase()));
+        setState(() {
+          _searchResults = filtered
+              .map((addr) => {
+                    'main_text': addr.name,
+                    'secondary_text': addr.address,
+                    'description': '${addr.name}, ${addr.address}',
+                    'lat': addr.lat,
+                    'lng': addr.lng,
+                  })
+              .toList();
+          _isSearching = false;
+        });
       }
     });
   }
 
-  Future<void> _selectSearchResult(Map<String, dynamic> result) async {
-    // Nominatim already includes lat/lng in search results!
-    if (result['lat'] != null && result['lng'] != null) {
-      final latLng = LatLng(result['lat'], result['lng']);
-      setState(() {
-        _selectedAddress = result['description'] ?? result['secondary_text'];
-        _selectedLat = result['lat'];
-        _selectedLng = result['lng'];
-        _searchController.text = result['description'] ?? result['main_text'];
-        _searchResults = [];
-        _currentPosition = latLng;
-      });
-      _addMarker(latLng);
-      _mapController.move(latLng, 15);
-    }
+  void _selectSearchResult(Map<String, dynamic> result) {
+    if (result['lat'] == null || result['lng'] == null) return;
+    _goToAddressDetail(
+      lat: result['lat'],
+      lng: result['lng'],
+      address: result['description'] ?? result['secondary_text'] ?? '',
+      name: result['main_text'],
+    );
   }
 
-  void _selectLocation(Map<String, dynamic> location) {
-    Navigator.pop(context, {
-      'name': location['name'],
-      'address': location['address'],
-      'fullAddress': '${location['name']}, ${location['address']}',
-      'lat': location['lat'],
-      'lng': location['lng'],
-    });
+  void _selectQuickLocation(Map<String, dynamic> location) {
+    _goToAddressDetail(
+      lat: location['lat'],
+      lng: location['lng'],
+      address: location['address'],
+      name: location['name'],
+    );
   }
 
-  void _confirmLocation() {
-    if (_selectedAddress != null) {
-      Navigator.pop(context, {
-        'name': _selectedAddress!.split(',').first,
-        'address': _selectedAddress!,
-        'fullAddress': _selectedAddress!,
-        'lat': _selectedLat ?? 10.8231,
-        'lng': _selectedLng ?? 106.6297,
-      });
+  Future<void> _goToAddressDetail({
+    required double lat,
+    required double lng,
+    required String address,
+    String? name,
+  }) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddressDetailScreen(
+          initialLat: lat,
+          initialLng: lng,
+          initialAddress: address,
+          initialName: name,
+          locationType: widget.locationType,
+        ),
+      ),
+    );
+    if (result is Map<String, dynamic> && mounted) {
+      Navigator.pop(context, result);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = widget.locationType == 'pickup';
-    final title = isPickup ? 'Pick-up location' : 'Where to...';
-
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.dark),
-          onPressed: () => Navigator.pop(context),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildSearchBar(),
+            Expanded(
+              child: _searchController.text.isNotEmpty
+                  ? _buildSearchResults()
+                  : _buildDefaultContent(),
+            ),
+          ],
         ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppColors.dark),
       ),
-      body: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.lightGrey, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isPickup ? Icons.circle_outlined : Icons.location_on,
-                    color: AppColors.primary,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        hintText: title,
-                        hintStyle: TextStyle(
-                          color: AppColors.grey,
-                          fontSize: 16,
-                        ),
-                        border: InputBorder.none,
-                      ),
-                      onChanged: _onSearchChanged,
-                    ),
-                  ),
-                  if (_searchController.text.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.clear, color: AppColors.grey),
-                      onPressed: () {
-                        _searchController.clear();
-                        _onSearchChanged('');
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-          
-          // OpenStreetMap - 100% FREE, no API key needed!
-          Expanded(
-            flex: 2,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.lightGrey),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                children: [
-                  FlutterMap(
-                    mapController: _mapController,
-                    options: MapOptions(
-                      initialCenter: _currentPosition,
-                      initialZoom: 15,
-                      onTap: (tapPosition, point) => _onMapTapped(point),
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.lalamove.delivery',
-                        maxZoom: 19,
-                      ),
-                      MarkerLayer(
-                        markers: _markers,
-                      ),
-                    ],
-                  ),
-                  
-                  // Current Location Button
-                  Positioned(
-                    right: 16,
-                    bottom: 16,
-                    child: FloatingActionButton(
-                      mini: true,
-                      backgroundColor: Colors.white,
-                      onPressed: _getCurrentLocation,
-                      child: _isLoadingLocation
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                              ),
-                            )
-                          : const Icon(Icons.my_location, color: AppColors.primary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    );
+  }
 
-          // Content based on search
-          Expanded(
-            flex: 1,
-            child: _searchController.text.isNotEmpty && (_searchResults.isNotEmpty || _isSearching)
-                ? _buildSearchResults()
-                : _buildDefaultContent(),
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 20, 12),
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.only(left: 2, right: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.lightGrey,
+            width: 1.5,
           ),
-
-          // Confirm Button
-          if (_selectedAddress != null && _searchResults.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _confirmLocation,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Confirm Location',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+        ),
+        child: Row(
+          children: [
+            // Mũi tên nằm trong cùng một khung lớn
+            InkWell(
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(24),
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 8, 8),
+                child: Icon(
+                  Icons.arrow_back_ios_new,
+                  color: AppColors.dark,
+                  size: 22,
                 ),
               ),
             ),
-        ],
+
+            const SizedBox(width: 10),
+
+            // Icon điểm đi/đến
+            Icon(
+              widget.locationType == 'dropoff'
+                  ? Icons.location_on
+                  : Icons.circle_outlined,
+              color: AppColors.primary,
+              size: 22,
+            ),
+
+            const SizedBox(width: 16),
+
+            // TextField không có khung riêng
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (value) {
+                  setState(() {});
+                  _onSearchChanged(value);
+                },
+                decoration: InputDecoration(
+                  hintText: _hintText(context),
+                  hintStyle: const TextStyle(
+                    color: AppColors.grey,
+                    fontSize: 18,
+                  ),
+
+                  // Loại bỏ hoàn toàn khung nhỏ của TextField
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+
+                  filled: false,
+                  isDense: true,
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+
+            if (_searchController.text.isNotEmpty)
+              InkWell(
+                onTap: () {
+                  _searchController.clear();
+                  _onSearchChanged('');
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(
+                    Icons.clear,
+                    color: AppColors.grey,
+                    size: 19,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultContent() {
+    return ListView(
+      children: [
+        _buildCurrentLocationRow(),
+        const Divider(height: 1),
+        InkWell(
+          onTap: _openSavedAddresses,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.bookmark, color: AppColors.primary, size: 22),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    tr(context, 'Địa chỉ đã lưu', 'Saved addresses'),
+                    style: const TextStyle(fontSize: 15, color: AppColors.dark),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: AppColors.grey),
+              ],
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+        const SizedBox(height: 8),
+        ..._recentLocations.map((location) => Column(
+              children: [
+                _buildLocationItem(
+                  icon: Icons.access_time,
+                  name: location['name'] as String,
+                  address: location['address'] as String,
+                  onTap: () => _selectQuickLocation(location),
+                ),
+                const Divider(height: 1),
+              ],
+            )),
+      ],
+    );
+  }
+
+  Widget _buildCurrentLocationRow() {
+    final permissionOff = _locationPermissionGranted == false;
+
+    return InkWell(
+      onTap: _onTapCurrentLocation,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.gps_fixed, color: AppColors.dark, size: 22),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _isLoadingCurrentLocation
+                  ? Text(
+                      tr(context, 'Đang xác định vị trí...', 'Getting your location...'),
+                      style: const TextStyle(fontSize: 14, color: AppColors.grey),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          permissionOff
+                              ? tr(context, 'Quyền truy cập vị trí đang tắt', 'Location access is off')
+                              : tr(context, 'Vị trí hiện tại', 'Current location'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.dark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          permissionOff
+                              ? tr(context, 'Nhấn vào đây để bật', 'Tap here to enable')
+                              : (_currentAddressLabel ??
+                                  tr(context, 'Đang xác định vị trí...', 'Getting your location...')),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -455,18 +473,11 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.search_off,
-                size: 64,
-                color: AppColors.grey.withOpacity(0.5),
-              ),
+              Icon(Icons.search_off, size: 64, color: AppColors.grey.withOpacity(0.5)),
               const SizedBox(height: 16),
               Text(
-                'No results found',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: AppColors.grey,
-                ),
+                tr(context, 'Không tìm thấy kết quả', 'No results found'),
+                style: const TextStyle(fontSize: 16, color: AppColors.grey),
               ),
             ],
           ),
@@ -475,7 +486,6 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: _searchResults.length,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
@@ -490,129 +500,6 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     );
   }
 
-  Widget _buildDefaultContent() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        // Location Access Banner
-        Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.lightGrey.withOpacity(0.3),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.gps_off,
-                color: AppColors.grey,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Location access is off',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.dark,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Tap here to turn on',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // Saved Addresses
-        _buildSectionItem(
-          icon: Icons.bookmark,
-          iconColor: AppColors.primary,
-          title: 'Saved addresses',
-          trailing: const Icon(Icons.chevron_right, color: AppColors.grey),
-          onTap: () {},
-        ),
-        const Divider(height: 1),
-
-        const SizedBox(height: 24),
-
-        // Recent Locations
-        if (_recentLocations.isNotEmpty) ...[
-          ..._recentLocations.map((location) => Column(
-                children: [
-                  _buildLocationItem(
-                    icon: Icons.access_time,
-                    name: location['name']!,
-                    address: location['address']!,
-                    onTap: () => _selectLocation(location),
-                  ),
-                  const Divider(height: 1),
-                ],
-              )),
-        ],
-
-        const SizedBox(height: 16),
-
-        // Saved Addresses List
-        ..._savedAddresses.map((location) => Column(
-              children: [
-                _buildLocationItem(
-                  icon: Icons.bookmark_border,
-                  name: location['name']!,
-                  address: location['address']!,
-                  onTap: () => _selectLocation(location),
-                ),
-                const Divider(height: 1),
-              ],
-            )),
-      ],
-    );
-  }
-
-  Widget _buildSectionItem({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    Widget? trailing,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 24),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: AppColors.dark,
-                ),
-              ),
-            ),
-            if (trailing != null) trailing,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildLocationItem({
     required IconData icon,
     required String name,
@@ -622,11 +509,11 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppColors.grey, size: 24),
+            Icon(icon, color: AppColors.grey, size: 22),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -635,7 +522,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                   Text(
                     name,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.dark,
                     ),
@@ -644,10 +531,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                     const SizedBox(height: 4),
                     Text(
                       address,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.grey,
-                      ),
+                      style: const TextStyle(fontSize: 13, color: AppColors.grey),
                     ),
                   ],
                 ],
@@ -659,4 +543,3 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     );
   }
 }
-

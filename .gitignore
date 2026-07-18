@@ -10,18 +10,24 @@ build/
 *.cache.dill
 *.track.dill
 
-# IDE
+# IDE / agent
 .idea/
 .vscode/
+.claude/
 *.iml
 *.ipr
 *.iws
 
-# Backend node_modules
+# Backend dependencies
 backend/node_modules/
 
-# Local config
+# Secrets & local env (NEVER commit real keys)
 backend/config.env
+backend/.env
+.env
+.env.*
+!.env.example
+!backend/config.env.example
 *.local.properties
 android/local.properties
 ios/Flutter/Generated.xcconfig
@@ -31,5 +37,11 @@ linux/flutter/ephemeral/
 macos/Flutter/ephemeral/
 windows/flutter/ephemeral/
 
-# Chrome device data
-app_user/.dart_tool/chrome-device/
+# Chrome / analysis clutter
+**/chrome-device/
+lalamove_app/analyze_err.txt
+lalamove_app/analyze_out.txt
+*.log
+
+# Local screenshots / temp
+logout3.png

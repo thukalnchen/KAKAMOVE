@@ -1,4 +1,4 @@
-# 🗄️ Hướng dẫn Setup Database cho Lalamove App
+﻿# 🗄️ Hướng dẫn Setup Database cho Lalamove App
 
 ## 📋 Mục lục
 1. [Cài đặt PostgreSQL](#1-cài-đặt-postgresql)
@@ -18,7 +18,7 @@
 3. Cài đặt với các thông số:
    - Port: `5432` (mặc định)
    - User: `postgres`
-   - Password: `Trongkhang205@` (hoặc password của bạn)
+   - Password: mật khẩu bạn đặt khi cài PostgreSQL
 4. Cài đặt kèm **pgAdmin 4**
 
 ### **macOS:**
@@ -124,7 +124,7 @@ DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=food_delivery_db
 DB_USER=postgres
-DB_PASSWORD=Trongkhang205@    # ← Đổi thành password của bạn
+DB_PASSWORD=your_db_password_here    # ← Đổi thành password của bạn
 ```
 
 ### **Bước 2: Khởi động Backend**
@@ -230,7 +230,7 @@ CREATE DATABASE food_delivery_db;
 2. Reset password PostgreSQL:
 ```bash
 psql -U postgres
-ALTER USER postgres PASSWORD 'Trongkhang205@';
+ALTER USER postgres PASSWORD 'your_db_password_here';
 ```
 
 ### ❌ **Lỗi: "connection refused"**

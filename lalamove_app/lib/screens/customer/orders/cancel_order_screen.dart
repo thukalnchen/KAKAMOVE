@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/order_provider.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
 
 class CancelOrderScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -21,14 +23,32 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
   String? _selectedCancelType;
   bool _isLoading = false;
 
-  final List<Map<String, String>> _cancelTypes = [
-    {'value': 'customer_request', 'label': 'Yêu cầu của khách hàng'},
-    {'value': 'out_of_stock', 'label': 'Hết hàng'},
-    {'value': 'wrong_address', 'label': 'Địa chỉ sai'},
-    {'value': 'duplicate_order', 'label': 'Đơn hàng trùng lặp'},
-    {'value': 'change_mind', 'label': 'Thay đổi ý định'},
-    {'value': 'other', 'label': 'Lý do khác'},
+  static const _cancelTypeValues = [
+    'customer_request',
+    'out_of_stock',
+    'wrong_address',
+    'duplicate_order',
+    'change_mind',
+    'other',
   ];
+
+  String _cancelTypeLabel(BuildContext context, String value) {
+    switch (value) {
+      case 'customer_request':
+        return tr(context, 'Yêu cầu của khách hàng', 'Customer request');
+      case 'out_of_stock':
+        return tr(context, 'Hết hàng', 'Out of stock');
+      case 'wrong_address':
+        return tr(context, 'Địa chỉ sai', 'Wrong address');
+      case 'duplicate_order':
+        return tr(context, 'Đơn hàng trùng lặp', 'Duplicate order');
+      case 'change_mind':
+        return tr(context, 'Thay đổi ý định', 'Changed my mind');
+      case 'other':
+      default:
+        return tr(context, 'Lý do khác', 'Other reason');
+    }
+  }
 
   @override
   void dispose() {
@@ -36,22 +56,22 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
     super.dispose();
   }
 
-  String _getStatusText(String status) {
+  String _getStatusText(BuildContext context, String status) {
     final statusMap = {
-      'pending': 'Chờ xử lý',
-      'processing': 'Đang xử lý',
-      'confirmed': 'Đã xác nhận',
-      'shipped': 'Đang giao',
-      'in_transit': 'Đang vận chuyển',
-      'delivered': 'Đã giao',
-      'cancelled': 'Đã hủy',
+      'pending': tr(context, 'Chờ xử lý', 'Pending'),
+      'processing': tr(context, 'Đang xử lý', 'Processing'),
+      'confirmed': tr(context, 'Đã xác nhận', 'Confirmed'),
+      'shipped': tr(context, 'Đang giao', 'Shipped'),
+      'in_transit': tr(context, 'Đang vận chuyển', 'In transit'),
+      'delivered': tr(context, 'Đã giao', 'Delivered'),
+      'cancelled': tr(context, 'Đã hủy', 'Cancelled'),
     };
     return statusMap[status] ?? status;
   }
 
   bool _canCancel() {
     final status = widget.order['status'] as String;
-    final cannotCancelStatuses = ['delivered', 'cancelled', 'shipped', 'in_transit'];
+    const cannotCancelStatuses = ['delivered', 'cancelled', 'shipped', 'in_transit'];
     return !cannotCancelStatuses.contains(status);
   }
 
@@ -62,34 +82,40 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
 
     if (_selectedCancelType == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng chọn lý do hủy đơn'),
+        SnackBar(
+          content: Text(
+            tr(context, 'Vui lòng chọn lý do hủy đơn', 'Please select a cancel reason'),
+          ),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    // Show confirmation dialog
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xác nhận hủy đơn'),
-        content: const Text(
-          'Bạn có chắc chắn muốn hủy đơn hàng này?\n\n'
-          'Hành động này không thể hoàn tác.',
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr(dialogContext, 'Xác nhận hủy đơn', 'Confirm cancellation')),
+        content: Text(
+          tr(
+            dialogContext,
+            'Bạn có chắc chắn muốn hủy đơn hàng này?\n\n'
+            'Hành động này không thể hoàn tác.',
+            'Are you sure you want to cancel this order?\n\n'
+            'This action cannot be undone.',
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Quay lại'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr(dialogContext, 'Quay lại', 'Go back')),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
             ),
-            child: const Text('Hủy đơn'),
+            child: Text(tr(dialogContext, 'Hủy đơn', 'Cancel order')),
           ),
         ],
       ),
@@ -101,20 +127,37 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
 
     try {
       final orderProvider = Provider.of<OrderProvider>(context, listen: false);
-      
-      await orderProvider.cancelOrder(
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+      final success = await orderProvider.cancelOrder(
         orderId: widget.order['id'],
         reason: _reasonController.text.trim(),
         cancelType: _selectedCancelType!,
+        token: authProvider.token,
       );
 
-      if (mounted) {
-        Navigator.pop(context, true); // Return true to indicate success
-        
+      if (!mounted) return;
+
+      if (success) {
+        Navigator.pop(context, true);
+
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đơn hàng đã được hủy thành công'),
+          SnackBar(
+            content: Text(
+              tr(context, 'Đơn hàng đã được hủy thành công',
+                  'Order cancelled successfully'),
+            ),
             backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              orderProvider.error ??
+                  tr(context, 'Hủy đơn hàng thất bại', 'Failed to cancel order'),
+            ),
+            backgroundColor: Colors.red,
           ),
         );
       }
@@ -122,7 +165,7 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Lỗi: ${error.toString()}'),
+            content: Text('${tr(context, 'Lỗi', 'Error')}: ${error.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -140,7 +183,7 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hủy đơn hàng'),
+        title: Text(tr(context, 'Hủy đơn hàng', 'Cancel order')),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
       ),
@@ -182,17 +225,22 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
               color: Colors.grey[400],
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Không thể hủy đơn hàng',
-              style: TextStyle(
+            Text(
+              tr(context, 'Không thể hủy đơn hàng', 'Cannot cancel this order'),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Đơn hàng ở trạng thái "${_getStatusText(widget.order['status'])}" không thể hủy.\n\n'
-              'Vui lòng liên hệ bộ phận hỗ trợ nếu cần trợ giúp.',
+              tr(
+                context,
+                'Đơn hàng ở trạng thái "${_getStatusText(context, widget.order['status'])}" không thể hủy.\n\n'
+                'Vui lòng liên hệ bộ phận hỗ trợ nếu cần trợ giúp.',
+                'Orders with status "${_getStatusText(context, widget.order['status'])}" cannot be cancelled.\n\n'
+                'Please contact support if you need help.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -203,7 +251,7 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.arrow_back),
-              label: const Text('Quay lại'),
+              label: Text(tr(context, 'Quay lại', 'Go back')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -216,26 +264,34 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
   }
 
   Widget _buildOrderInfo() {
+    final total = widget.order['total_amount'];
+    final totalText = total is num
+        ? '${total.toStringAsFixed(0)} đ'
+        : '${total ?? 0} đ';
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Thông tin đơn hàng',
-              style: TextStyle(
+            Text(
+              tr(context, 'Thông tin đơn hàng', 'Order information'),
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 12),
-            _buildInfoRow('Mã đơn:', widget.order['order_number']),
-            _buildInfoRow('Trạng thái:', _getStatusText(widget.order['status'])),
             _buildInfoRow(
-              'Tổng tiền:',
-              '${widget.order['total_amount'].toStringAsFixed(0)} đ',
+              tr(context, 'Mã đơn:', 'Order ID:'),
+              '${widget.order['order_number']}',
             ),
+            _buildInfoRow(
+              tr(context, 'Trạng thái:', 'Status:'),
+              _getStatusText(context, widget.order['status']),
+            ),
+            _buildInfoRow(tr(context, 'Tổng tiền:', 'Total:'), totalText),
           ],
         ),
       ),
@@ -271,26 +327,26 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Lý do hủy đơn *',
-          style: TextStyle(
+        Text(
+          tr(context, 'Lý do hủy đơn *', 'Cancel reason *'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 12),
-        ..._cancelTypes.map((type) {
+        ..._cancelTypeValues.map((value) {
           return RadioListTile<String>(
-            title: Text(type['label']!),
-            value: type['value']!,
+            title: Text(_cancelTypeLabel(context, value)),
+            value: value,
             groupValue: _selectedCancelType,
-            onChanged: (value) {
-              setState(() => _selectedCancelType = value);
+            onChanged: (v) {
+              setState(() => _selectedCancelType = v);
             },
             activeColor: AppColors.primary,
             contentPadding: EdgeInsets.zero,
           );
-        }).toList(),
+        }),
       ],
     );
   }
@@ -299,9 +355,9 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Chi tiết lý do *',
-          style: TextStyle(
+        Text(
+          tr(context, 'Chi tiết lý do *', 'Reason details *'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
@@ -312,7 +368,11 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
           maxLines: 4,
           maxLength: 500,
           decoration: InputDecoration(
-            hintText: 'Nhập chi tiết lý do hủy đơn (tối thiểu 5 ký tự)...',
+            hintText: tr(
+              context,
+              'Nhập chi tiết lý do hủy đơn (tối thiểu 5 ký tự)...',
+              'Enter cancel reason details (min 5 characters)...',
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -323,10 +383,12 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
-              return 'Vui lòng nhập lý do hủy đơn';
+              return tr(context, 'Vui lòng nhập lý do hủy đơn',
+                  'Please enter a cancel reason');
             }
             if (value.trim().length < 5) {
-              return 'Lý do phải có ít nhất 5 ký tự';
+              return tr(context, 'Lý do phải có ít nhất 5 ký tự',
+                  'Reason must be at least 5 characters');
             }
             return null;
           },
@@ -349,8 +411,13 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Lưu ý: Sau khi hủy đơn, bạn không thể hoàn tác. '
-              'Nếu đã thanh toán, tiền sẽ được hoàn lại trong 3-5 ngày làm việc.',
+              tr(
+                context,
+                'Lưu ý: Sau khi hủy đơn, bạn không thể hoàn tác. '
+                'Nếu đã thanh toán, tiền sẽ được hoàn lại trong 3-5 ngày làm việc.',
+                'Note: After cancelling, this cannot be undone. '
+                'If already paid, refunds take 3–5 business days.',
+              ),
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.orange[900],
@@ -383,9 +450,9 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
-            : const Text(
-                'Xác nhận hủy đơn',
-                style: TextStyle(
+            : Text(
+                tr(context, 'Xác nhận hủy đơn', 'Confirm cancellation'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
@@ -394,4 +461,3 @@ class _CancelOrderScreenState extends State<CancelOrderScreen> {
     );
   }
 }
-

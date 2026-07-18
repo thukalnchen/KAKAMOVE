@@ -2,18 +2,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../models/ride_vehicle_type.dart';
 import '../../../models/vehicle_type.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/notification_provider.dart';
+import '../../../services/maps_service.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
 import '../../common/notifications/notification_history_screen.dart';
-import '../complaints/complaint_list_screen.dart';
+import '../drivers/favorite_drivers_screen.dart';
 import '../orders/orders_screen.dart';
+import '../payment/lalamove_account_screen.dart';
 import '../profile/profile_screen.dart';
+import '../settings/other_settings_screen.dart';
+import '../settings/referral_screen.dart';
+import 'delivery_slip_screen.dart';
 import 'location_selection_screen.dart';
 import 'vehicle_selection_screen.dart';
+
+String _homeFormatSchedule(BuildContext context, DateTime time) {
+  final now = DateTime.now();
+  final hour = time.hour.toString().padLeft(2, '0');
+  final minute = time.minute.toString().padLeft(2, '0');
+
+  final isToday = time.year == now.year &&
+      time.month == now.month &&
+      time.day == now.day;
+
+  final tomorrow = now.add(const Duration(days: 1));
+  final isTomorrow = time.year == tomorrow.year &&
+      time.month == tomorrow.month &&
+      time.day == tomorrow.day;
+
+  if (isToday) {
+    return tr(context, 'Hôm nay, $hour:$minute', 'Today, $hour:$minute');
+  }
+
+  if (isTomorrow) {
+    return tr(context, 'Ngày mai, $hour:$minute', 'Tomorrow, $hour:$minute');
+  }
+
+  return '${time.day}/${time.month}, $hour:$minute';
+}
 
 class LalamoveHomeTab extends StatefulWidget {
   const LalamoveHomeTab({super.key});
@@ -48,6 +80,12 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
   Map<String, dynamic>? _pickupLocation;
   final List<Map<String, dynamic>?> _stopLocations = [];
   Map<String, dynamic>? _dropoffLocation;
+
+  // Drawer "current location" state
+  static const Color _drawerOrange = Color(0xFFF97316);
+  String? _drawerLocationLabel;
+  bool _drawerLocationLoading = false;
+  bool _drawerLocationPermissionDenied = false;
 
   @override
   void initState() {
@@ -137,6 +175,9 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
     return Scaffold(
       key: _scaffoldKey,
       drawer: _buildAppDrawer(),
+      onDrawerChanged: (isOpen) {
+        if (isOpen) _loadDrawerLocation();
+      },
       backgroundColor: const Color(0xFFF8F8F8),
       body: Column(
         children: [
@@ -157,100 +198,182 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
 
   Widget _buildAppDrawer() {
     final user = context.watch<AuthProvider>().user;
-    final initial =
-        (user?.name.isNotEmpty == true ? user!.name[0] : '?').toUpperCase();
+    final displayName =
+        (user?.name.isNotEmpty == true ? user!.name : tr(context, 'khách hàng', 'customer'))
+            .toLowerCase();
+    final screenWidth = MediaQuery.of(context).size.width;
 
     return Drawer(
+      width: screenWidth * 0.85,
+      backgroundColor: Colors.white,
       child: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-              decoration: const BoxDecoration(color: AppColors.primary),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.white,
-                    child: Text(
-                      initial,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22,
+            // Header — avatar tròn xám + tên + mũi tên
+            InkWell(
+              onTap: () => _openFromDrawer(const ProfileScreen()),
+              child: Container(
+                width: double.infinity,
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE5E7EB),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person,
+                        color: Color(0xFF9CA3AF),
+                        size: 30,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? 'Khách hàng',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 17,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          user?.email ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.85),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                    const Icon(
+                      Icons.chevron_right,
+                      color: Color(0xFF9CA3AF),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFF0F0F0)),
+
+            // Menu items — chỉ chiếm chiều cao vừa đủ, đẩy vị trí + banner lên sát
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                children: [
+                  _buildDrawerMenuItem(
+                    icon: Icons.inventory_2_outlined,
+                    label: tr(context, 'Danh sách đặt hàng', 'Order list'),
+                    onTap: () => _openFromDrawer(const OrdersScreen()),
                   ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: tr(context, 'Thanh toán & Coupon', 'Payment & Coupons'),
+                    onTap: () => _openFromDrawer(const LalamoveAccountScreen()),
+                  ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.receipt_outlined,
+                    label: tr(context, 'Phiếu Giao Hàng', 'Delivery Slip'),
+                    onTap: () => _openFromDrawer(const DeliverySlipScreen()),
+                  ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.person_outline,
+                    label: tr(context, 'Tài xế yêu thích', 'Favorite drivers'),
+                    onTap: () => _openFromDrawer(const FavoriteDriversScreen()),
+                  ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.card_giftcard_outlined,
+                    label: tr(context, 'Giới thiệu bạn bè', 'Refer friends'),
+                    subtitle: tr(context, 'Nhận coupon', 'Get coupons'),
+                    onTap: () => _openFromDrawer(const ReferralScreen()),
+                  ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.support_agent_outlined,
+                    label: tr(context, 'Trung tâm trợ giúp', 'Help Center'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/chat');
+                    },
+                  ),
+                  _buildDrawerMenuItem(
+                    icon: Icons.settings_outlined,
+                    label: tr(context, 'Cài đặt khác', 'Other settings'),
+                    onTap: () => _openFromDrawer(const OtherSettingsScreen()),
+                  ),
+                  const Divider(
+                    height: 1,
+                    color: Color(0xFFF0F0F0),
+                  ),
+
+                  _buildDrawerLocationRow(),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+
+            // Banner quảng cáo sát mép trái, phải và dưới — nhấn vào chuyển
+            // sang tab "Ưu Đãi" của màn hình thông báo (icon chuông).
+            InkWell(
+              onTap: () => _openFromDrawer(
+                const NotificationHistoryScreen(initialTabIndex: 1),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: Image.asset(
+                  'assets/images/vehicles/banner_quang_cao.png',
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerMenuItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    String? subtitle,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 11,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: _drawerOrange,
+              size: 22,
+            ),
+            const SizedBox(width: 16),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildDrawerItem(
-                    icon: Icons.person_outline,
-                    label: 'Hồ sơ',
-                    onTap: () => _openFromDrawer(const ProfileScreen()),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.dark,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                    ),
                   ),
-                  _buildDrawerItem(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Đơn hàng của tôi',
-                    onTap: () => _openFromDrawer(const OrdersScreen()),
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.support_agent_outlined,
-                    label: 'Khiếu nại',
-                    onTap: () => _openFromDrawer(const ComplaintListScreen()),
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.notifications_outlined,
-                    label: 'Thông báo',
-                    onTap: () =>
-                        _openFromDrawer(const NotificationHistoryScreen()),
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.lock_outline,
-                    label: 'Đổi mật khẩu',
-                    onTap: () => _openFromDrawer(const ProfileScreen()),
-                  ),
-                  const Divider(height: 24),
-                  _buildDrawerItem(
-                    icon: Icons.logout,
-                    label: 'Đăng xuất',
-                    color: AppColors.danger,
-                    onTap: _logout,
-                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.grey,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -260,50 +383,185 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
     );
   }
 
-  Widget _buildDrawerItem({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    Color? color,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: color ?? AppColors.dark),
-      title: Text(label, style: TextStyle(color: color ?? AppColors.dark)),
-      onTap: onTap,
+  Widget _buildDrawerLocationRow() {
+    final locating = tr(context, 'Đang xác định vị trí...', 'Getting your location...');
+    final allowLocation =
+        tr(context, 'Cho phép truy cập vị trí', 'Allow location access');
+    final youAreIn = tr(context, 'Bạn đang ở ', 'You are in ');
+
+    String label;
+    if (_drawerLocationLoading) {
+      label = locating;
+    } else if (_drawerLocationPermissionDenied) {
+      label = allowLocation;
+    } else if (_drawerLocationLabel != null) {
+      label = '$youAreIn$_drawerLocationLabel';
+    } else {
+      label = allowLocation;
+    }
+
+    return InkWell(
+      onTap: _drawerLocationLoading
+          ? null
+          : (_drawerLocationLabel != null && !_drawerLocationPermissionDenied
+              ? _pickRegionManually
+              : _loadDrawerLocation),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: _drawerLocationLoading
+                  ? Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.grey,
+                      ),
+                    )
+                  : RichText(
+                      text: TextSpan(
+                        style: const TextStyle(fontSize: 13),
+                        children: [
+                          TextSpan(
+                            text: _drawerLocationPermissionDenied ||
+                                    _drawerLocationLabel == null
+                                ? ''
+                                : youAreIn,
+                            style: const TextStyle(color: AppColors.dark),
+                          ),
+                          TextSpan(
+                            text: _drawerLocationPermissionDenied ||
+                                    _drawerLocationLabel == null
+                                ? allowLocation
+                                : _drawerLocationLabel!,
+                            style: const TextStyle(
+                              color: _drawerOrange,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            if (_drawerLocationLoading)
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _drawerOrange,
+                ),
+              )
+            else
+              const Icon(
+                Icons.chevron_right,
+                color: _drawerOrange,
+                size: 20,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _loadDrawerLocation() async {
+    if (_drawerLocationLoading) return;
+
+    setState(() {
+      _drawerLocationLoading = true;
+      _drawerLocationPermissionDenied = false;
+    });
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (!serviceEnabled ||
+          permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        setState(() {
+          _drawerLocationPermissionDenied = true;
+          _drawerLocationLoading = false;
+        });
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.medium,
+      );
+      final label = await GoogleMapsService.getShortAddressFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _drawerLocationLabel = label;
+        _drawerLocationPermissionDenied = label == null;
+        _drawerLocationLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _drawerLocationLoading = false;
+        _drawerLocationPermissionDenied = true;
+      });
+    }
+  }
+
+  void _pickRegionManually() {
+    final regions = [
+      tr(context, 'Hồ Chí Minh City & Nearby Regions',
+          'Ho Chi Minh City & Nearby Regions'),
+      tr(context, 'Hà Nội', 'Hanoi'),
+      tr(context, 'Đà Nẵng', 'Da Nang'),
+      tr(context, 'Cần Thơ', 'Can Tho'),
+      tr(context, 'Hải Phòng', 'Hai Phong'),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  tr(context, 'Chọn khu vực', 'Select region'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ...regions.map((region) => ListTile(
+                    leading: const Icon(Icons.location_on_outlined,
+                        color: _drawerOrange),
+                    title: Text(region),
+                    onTap: () {
+                      setState(() => _drawerLocationLabel = region);
+                      Navigator.pop(context);
+                    },
+                  )),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
     );
   }
 
   void _openFromDrawer(Widget screen) {
     Navigator.pop(context);
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
-  }
-
-  Future<void> _logout() async {
-    Navigator.pop(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xác nhận đăng xuất'),
-        content: const Text('Bạn có chắc chắn muốn đăng xuất?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await context.read<AuthProvider>().logout();
-      if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-      }
-    }
   }
 
   Widget _buildHeader() {
@@ -531,7 +789,7 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
                     child: _buildSegmentTab(
                       assetPath: _boxAsset,
                       fallbackIcon: Icons.inventory_2_rounded,
-                      label: 'Giao hàng',
+                      label: tr(context, 'Giao hàng', 'Delivery'),
                       iconSize: 62,
                       iconOffsetY: -6,
                       isSelected: selectedIndex == 0,
@@ -542,7 +800,7 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
                     child: _buildSegmentTab(
                       assetPath: _carAsset,
                       fallbackIcon: Icons.directions_car_outlined,
-                      label: 'Di chuyển',
+                      label: tr(context, 'Di chuyển', 'Ride'),
                       iconOffsetY: -6,
                       isSelected: selectedIndex == 1,
                       onTap: () => _tabController.animateTo(1),
@@ -642,11 +900,11 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
 
         const SizedBox(height: _addressToVehiclesGap),
 
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            'Phương tiện có sẵn',
-            style: TextStyle(
+            tr(context, 'Phương tiện có sẵn', 'Available vehicles'),
+            style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Color(0xFF8A8A8A),
@@ -711,11 +969,11 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
 
                   const SizedBox(height: _addressToVehiclesGap),
 
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      'Phương tiện có sẵn',
-                      style: TextStyle(
+                      tr(context, 'Phương tiện có sẵn', 'Available vehicles'),
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF8A8A8A),
@@ -771,7 +1029,7 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
         children: [
           _buildLocationRow(
             icon: _buildCircleDot(AppColors.primary),
-            label: _pickupLocation?['name'] ?? 'Từ',
+            label: _pickupLocation?['name'] ?? tr(context, 'Từ', 'From'),
             isFilled: _pickupLocation != null,
             onTap: () async {
               final result = await Navigator.push(
@@ -799,8 +1057,9 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
               size: 22,
             ),
             label: _stopLocations.isNotEmpty
-                ? (_dropoffLocation?['name'] ?? 'Điểm cuối')
-                : (_dropoffLocation?['name'] ?? 'Đến'),
+                ? (_dropoffLocation?['name'] ??
+                    tr(context, 'Điểm cuối', 'Final stop'))
+                : (_dropoffLocation?['name'] ?? tr(context, 'Đến', 'To')),
             isFilled: _dropoffLocation != null,
             showRemove: _stopLocations.isNotEmpty,
             onRemove: _stopLocations.isNotEmpty
@@ -840,7 +1099,8 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
       rows.add(
         _buildLocationRow(
           icon: _buildCircleDot(Colors.grey.shade400),
-          label: _stopLocations[index]?['name'] ?? 'Điểm dừng',
+          label: _stopLocations[index]?['name'] ??
+              tr(context, 'Điểm dừng', 'Stop'),
           isFilled: _stopLocations[index] != null,
           showRemove: true,
           onRemove: () => _removeStop(index),
@@ -947,11 +1207,9 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
   }
 
   Widget _buildAddStopAndScheduleRow() {
-    String scheduleLabel = 'Đặt ngay';
+    String scheduleLabel = tr(context, 'Đặt ngay', 'Book now');
     if (_isScheduled && _scheduledTime != null) {
-      final hour = _scheduledTime!.hour.toString().padLeft(2, '0');
-      final minute = _scheduledTime!.minute.toString().padLeft(2, '0');
-      scheduleLabel = 'Hôm nay, $hour:$minute';
+      scheduleLabel = _homeFormatSchedule(context, _scheduledTime!);
     }
 
     return Row(
@@ -1017,13 +1275,17 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
   }
 
   Widget _buildVehicleGridCard(VehicleType vehicle) {
+    final vehicleLabel = vehicle.displayName(context);
+
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
         if (_pickupLocation == null || _dropoffLocation == null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Vui lòng chọn điểm lấy hàng và giao hàng'),
+            SnackBar(
+              content: Text(tr(context,
+                  'Vui lòng chọn điểm lấy hàng và giao hàng',
+                  'Please select pickup and drop-off locations')),
               backgroundColor: Colors.red,
             ),
           );
@@ -1055,11 +1317,11 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                vehicle.name,
+                vehicleLabel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: vehicle.name.length > 14 ? 11.5 : 12.5,
+                  fontSize: vehicleLabel.length > 14 ? 11.5 : 12.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.dark,
                   height: 1.15,
@@ -1073,12 +1335,15 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
   }
 
   Widget _buildRideVehicleCard(RideVehicleType vehicle) {
+    final vehicleLabel = vehicle.displayName(context);
+
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
+        final selectedName = vehicleLabel.replaceAll('\n', ' ');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Đã chọn: ${vehicle.name.replaceAll('\n', ' ')}'),
+            content: Text(tr(context, 'Đã chọn: $selectedName', 'Selected: $selectedName')),
             backgroundColor: AppColors.primary,
             duration: const Duration(seconds: 1),
           ),
@@ -1101,11 +1366,11 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                vehicle.name,
+                vehicleLabel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: vehicle.name.length > 14 ? 11.5 : 12.5,
+                  fontSize: vehicleLabel.length > 14 ? 11.5 : 12.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.dark,
                   height: 1.15,
@@ -1241,7 +1506,7 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
     return today.add(Duration(days: index - 1));
   }
 
-  String _weekdayLabel(DateTime date) {
+  String _weekdayLabelVi(DateTime date) {
     switch (date.weekday) {
       case DateTime.monday:
         return 'T.2';
@@ -1262,13 +1527,39 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
     }
   }
 
+  String _weekdayLabelEn(DateTime date) {
+    switch (date.weekday) {
+      case DateTime.monday:
+        return 'Mon';
+      case DateTime.tuesday:
+        return 'Tue';
+      case DateTime.wednesday:
+        return 'Wed';
+      case DateTime.thursday:
+        return 'Thu';
+      case DateTime.friday:
+        return 'Fri';
+      case DateTime.saturday:
+        return 'Sat';
+      case DateTime.sunday:
+        return 'Sun';
+      default:
+        return '';
+    }
+  }
+
   String _dayPickerLabel(int index) {
     final date = _dateForDayIndex(index);
 
-    if (index == 1) return 'Hôm nay';
-    if (index == 2) return 'Ngày mai';
+    if (index == 0) return tr(context, 'Hôm qua', 'Yesterday');
+    if (index == 1) return tr(context, 'Hôm nay', 'Today');
+    if (index == 2) return tr(context, 'Ngày mai', 'Tomorrow');
 
-    return '${_weekdayLabel(date)} Th${date.month} ${date.day}';
+    return tr(
+      context,
+      '${_weekdayLabelVi(date)} Th${date.month} ${date.day}',
+      '${_weekdayLabelEn(date)}, ${date.month}/${date.day}',
+    );
   }
 
   void _updateSelectedTime() {
@@ -1283,30 +1574,7 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
     );
   }
 
-  String _formatSchedule(DateTime time) {
-    final now = DateTime.now();
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-
-    final isToday = time.year == now.year &&
-        time.month == now.month &&
-        time.day == now.day;
-
-    final tomorrow = now.add(const Duration(days: 1));
-    final isTomorrow = time.year == tomorrow.year &&
-        time.month == tomorrow.month &&
-        time.day == tomorrow.day;
-
-    if (isToday) {
-      return 'Hôm nay, $hour:$minute';
-    }
-
-    if (isTomorrow) {
-      return 'Ngày mai, $hour:$minute';
-    }
-
-    return '${time.day}/${time.month}, $hour:$minute';
-  }
+  String _formatSchedule(DateTime time) => _homeFormatSchedule(context, time);
 
   Widget _orangeCheck() {
     return Container(
@@ -1476,9 +1744,9 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Thời gian nhận đơn',
-              style: TextStyle(
+            Text(
+              tr(context, 'Thời gian nhận đơn', 'Pickup time'),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppColors.dark,
@@ -1498,9 +1766,9 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
                   size: 26,
                   color: Color(0xFF666666),
                 ),
-                title: const Text(
-                  'Ngay bây giờ',
-                  style: TextStyle(
+                title: Text(
+                  tr(context, 'Ngay bây giờ', 'Right now'),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: AppColors.dark,
@@ -1538,7 +1806,8 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
                 title: Text(
                   _isScheduled
                       ? _formatSchedule(_selectedTime)
-                      : 'Đặt lịch giao và nhận hàng',
+                      : tr(context, 'Đặt lịch giao và nhận hàng',
+                          'Schedule pickup and delivery'),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -1575,9 +1844,9 @@ class _ScheduleBottomSheetState extends State<_ScheduleBottomSheet> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Đặt lịch giao',
-                    style: TextStyle(
+                  child: Text(
+                    tr(context, 'Đặt lịch giao', 'Schedule delivery'),
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                     ),

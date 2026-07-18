@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../models/vehicle_type.dart';
 import '../../../utils/constants.dart';
 import '../../../services/maps_service.dart';
+import '../../../utils/currency_formatter.dart';
+import '../../../utils/tr.dart';
 import '../orders/lalamove_order_summary_screen.dart';
 
 class VehicleSelectionScreen extends StatefulWidget {
@@ -49,8 +51,8 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     });
 
     try {
-      // Calculate distance
-      print('⏳ Đang tính khoảng cách bằng công thức Haversine...');
+      // Calculate distance (OSRM routing thực tế, fallback Haversine nếu lỗi)
+      print('⏳ Đang tính khoảng cách qua OSRM...');
       final distance = await GoogleMapsService.calculateDistance(
         originLat: widget.pickupLocation['lat'],
         originLng: widget.pickupLocation['lng'],
@@ -96,6 +98,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       distanceInMeters: distanceInMeters,
       selectedServices: _selectedServices,
       extraWeight: _extraWeight,
+      additionalServices: widget.vehicle.additionalServices,
     );
 
     print('💵 GIÁ ĐÃ TÍNH:');
@@ -125,6 +128,17 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     return total;
   }
 
+  String _formatDurationLabel(BuildContext context) {
+    final duration = _distanceData?['duration'];
+    if (duration == null) return '';
+    final value = duration['value'];
+    final minutes = value is num
+        ? (value / 60).ceil()
+        : int.tryParse('${duration['text']}'.replaceAll(RegExp(r'[^0-9]'), '')) ??
+            0;
+    return tr(context, '$minutes phút', '$minutes min');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -134,9 +148,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
           icon: const Icon(Icons.arrow_back, color: AppColors.dark),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Select Vehicle',
-          style: TextStyle(
+        title: Text(
+          tr(context, 'Chọn phương tiện', 'Select vehicle'),
+          style: const TextStyle(
             color: AppColors.dark,
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -252,7 +266,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                     const Icon(Icons.access_time, color: AppColors.grey, size: 16),
                     const SizedBox(width: 4),
                     Text(
-                      _distanceData!['duration']['text'],
+                      _formatDurationLabel(context),
                       style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.grey,
@@ -326,7 +340,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.vehicle.name,
+                  widget.vehicle.displayName(context),
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
@@ -335,7 +349,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  widget.vehicle.description,
+                  widget.vehicle.displayDescription(context),
                   style: TextStyle(
                     fontSize: 14,
                     color: AppColors.grey,
@@ -360,9 +374,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Vehicle Specifications',
-            style: TextStyle(
+          Text(
+            tr(context, 'Thông số phương tiện', 'Vehicle specs'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -372,15 +386,15 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
           
           _buildSpecRow(
             Icons.straighten,
-            'Dimensions',
-            widget.vehicle.dimensions,
+            tr(context, 'Kích thước', 'Dimensions'),
+            widget.vehicle.displayDimensions(context),
           ),
           const SizedBox(height: 12),
           
           _buildSpecRow(
             Icons.scale,
-            'Max Weight',
-            '${widget.vehicle.maxWeight} kg',
+            tr(context, 'Trọng lượng', 'Weight'),
+            widget.vehicle.displayMaxWeight(context),
           ),
         ],
       ),
@@ -423,9 +437,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Additional services',
-            style: TextStyle(
+          Text(
+            tr(context, 'Dịch vụ thêm', 'Add-on services'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.dark,
@@ -471,7 +485,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  service.name,
+                  service.displayName(context),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -522,7 +536,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               ),
               Expanded(
                 child: Text(
-                  service.name,
+                  service.displayName(context),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -536,7 +550,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
           if (_selectedServices[service.id] == true) ...[
             const SizedBox(height: 8),
             Text(
-              'Weight: ${_extraWeight.toStringAsFixed(0)} kg',
+              '${tr(context, 'Khối lượng', 'Weight')}: ${_extraWeight.toStringAsFixed(0)} kg',
               style: const TextStyle(
                 fontSize: 14,
                 color: AppColors.grey,
@@ -587,7 +601,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  service.name,
+                  service.displayName(context),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -646,15 +660,15 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Base fare',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.grey,
+                    Text(
+                      tr(context, 'Giá cơ bản', 'Base fare'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.grey,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${baseFare.toStringAsFixed(0)}đ',
+                    Text(
+                      formatVnd(baseFare),
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.grey,
@@ -667,15 +681,15 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Services',
-                      style: TextStyle(
+                    Text(
+                      tr(context, 'Phụ phí dịch vụ', 'Service fees'),
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.grey,
                       ),
                     ),
                     Text(
-                      '+${servicesCost.toStringAsFixed(0)}đ',
+                      formatVndSigned(servicesCost, showPlus: true),
                       style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.grey,
@@ -689,15 +703,15 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Round trip (+70%)',
-                      style: TextStyle(
+                    Text(
+                      tr(context, 'Khứ hồi (+70%)', 'Round trip (+70%)'),
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.grey,
                       ),
                     ),
                     Text(
-                      '+${roundTripCost.toStringAsFixed(0)}đ',
+                      formatVndSigned(roundTripCost, showPlus: true),
                       style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.grey,
@@ -716,9 +730,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Estimated Total',
-                        style: TextStyle(
+                      Text(
+                        tr(context, 'Tổng tiền dự kiến', 'Estimated total'),
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.grey,
                         ),
@@ -726,8 +740,8 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                       const SizedBox(height: 4),
                       Text(
                         _isLoadingPrice
-                            ? 'Calculating...'
-                            : '${totalPrice.toStringAsFixed(0)}đ',
+                            ? tr(context, 'Đang tính...', 'Calculating...')
+                            : formatVnd(totalPrice),
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -768,9 +782,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Continue',
-                    style: TextStyle(
+                  child: Text(
+                    tr(context, 'Tiếp tục', 'Continue'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -784,11 +798,6 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     );
   }
 
-  String _formatPrice(double price) {
-    if (price >= 1000) {
-      return '${(price / 1000).toStringAsFixed(0)}k VND';
-    }
-    return '${price.toStringAsFixed(0)} VND';
-  }
+  String _formatPrice(double price) => formatVnd(price);
 }
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/order_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -219,7 +220,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               if (showLoading) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: const Text('📍 Vị trí tài xế đã được cập nhật'),
+                    content: Text(
+                      tr(context, '📍 Vị trí tài xế đã được cập nhật',
+                          '📍 Driver location updated'),
+                    ),
                     duration: const Duration(seconds: 2),
                     backgroundColor: AppColors.success,
                   ),
@@ -285,7 +289,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text('Theo dõi ${order['order_number'] ?? 'Đơn hàng'}'),
+        title: Text(
+          '${tr(context, 'Theo dõi', 'Track')} ${order['order_number'] ?? tr(context, 'Đơn hàng', 'order')}',
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.dark),
@@ -357,7 +363,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            AppUtils.getStatusText(order['status']),
+                            _getStatusDisplayText(order['status']?.toString() ?? ''),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
@@ -428,9 +434,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             children: [
               const Icon(Icons.timeline, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Text(
-                'Lịch sử trạng thái',
-                style: TextStyle(
+              Text(
+                tr(context, 'Lịch sử trạng thái', 'Status history'),
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
                 ),
@@ -586,9 +592,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             children: [
               const Icon(Icons.location_on, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Text(
-                'Vị trí tài xế',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Text(
+                tr(context, 'Vị trí tài xế', 'Driver location'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const Spacer(),
               if (_isLoadingLocation)
@@ -614,9 +620,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               children: [
                 Icon(Icons.check_circle, size: 16, color: AppColors.success),
                 const SizedBox(width: 8),
-                const Text(
-                  'Đã cập nhật vị trí',
-                  style: TextStyle(
+                Text(
+                  tr(context, 'Đã cập nhật vị trí', 'Location updated'),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.success,
                     fontWeight: FontWeight.w500,
@@ -645,7 +651,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 Icon(Icons.access_time, size: 16, color: AppColors.grey),
                 const SizedBox(width: 8),
                 Text(
-                  'Cập nhật: ${_formatDateTime(_shipperLocation!['created_at'])}',
+                  '${tr(context, 'Cập nhật', 'Updated')}: ${_formatDateTime(_shipperLocation!['created_at'])}',
                   style: const TextStyle(fontSize: 12, color: AppColors.grey),
                 ),
               ],
@@ -656,11 +662,16 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 onPressed: () {
                   // TODO: Open map with shipper location
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tính năng bản đồ sẽ được tích hợp')),
+                    SnackBar(
+                      content: Text(
+                        tr(context, 'Tính năng bản đồ sẽ được tích hợp',
+                            'Map feature will be integrated soon'),
+                      ),
+                    ),
                   );
                 },
                 icon: const Icon(Icons.map),
-                label: const Text('Xem trên bản đồ'),
+                label: Text(tr(context, 'Xem trên bản đồ', 'View on map')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -682,8 +693,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Tài xế chưa check-in vị trí. Vị trí sẽ được cập nhật tự động khi tài xế check-in.',
-                      style: TextStyle(
+                      tr(
+                        context,
+                        'Tài xế chưa check-in vị trí. Vị trí sẽ được cập nhật tự động khi tài xế check-in.',
+                        'Driver has not checked in yet. Location will update automatically when they do.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.warning,
                         height: 1.4,
@@ -715,9 +730,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             children: [
               const Icon(Icons.route, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Text(
-                'Tuyến đường',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Text(
+                tr(context, 'Tuyến đường', 'Route'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ],
           ),
@@ -725,15 +740,17 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           _buildRoutePoint(
             icon: Icons.circle,
             iconColor: AppColors.primary,
-            title: 'Điểm đón hàng',
-            address: order['pickup_address'] ?? 'Không có thông tin',
+            title: tr(context, 'Điểm đón hàng', 'Pickup point'),
+            address: order['pickup_address'] ??
+                tr(context, 'Không có thông tin', 'No information'),
           ),
           const SizedBox(height: 16),
           _buildRoutePoint(
             icon: Icons.location_on,
             iconColor: Colors.green,
-            title: 'Điểm giao hàng',
-            address: order['delivery_address'] ?? 'Không có thông tin',
+            title: tr(context, 'Điểm giao hàng', 'Drop-off point'),
+            address: order['delivery_address'] ??
+                tr(context, 'Không có thông tin', 'No information'),
           ),
         ],
       ),
@@ -795,9 +812,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             children: [
               const Icon(Icons.person, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Text(
-                'Thông tin liên hệ',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Text(
+                tr(context, 'Thông tin liên hệ', 'Contact information'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ],
           ),
@@ -820,7 +837,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        order['driver_name'] ?? order['shipper_name'] ?? 'Tài xế',
+                        order['driver_name'] ??
+                            order['shipper_name'] ??
+                            tr(context, 'Tài xế', 'Driver'),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       if (order['driver_phone'] != null || order['shipper_phone'] != null) ...[
@@ -871,15 +890,15 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   String _getStatusDescription(String? status) {
     switch (status) {
       case AppConstants.statusPending:
-        return 'Đơn hàng đang chờ xác nhận';
+        return tr(context, 'Đơn hàng đang chờ xác nhận', 'Order awaiting confirmation');
       case AppConstants.statusProcessing:
-        return 'Đang tìm tài xế';
+        return tr(context, 'Đang tìm tài xế', 'Looking for a driver');
       case AppConstants.statusShipped:
-        return 'Đang trên đường giao hàng';
+        return tr(context, 'Đang trên đường giao hàng', 'On the way for delivery');
       case AppConstants.statusDelivered:
-        return 'Đã giao hàng thành công';
+        return tr(context, 'Đã giao hàng thành công', 'Delivered successfully');
       case AppConstants.statusCancelled:
-        return 'Đơn hàng đã bị hủy';
+        return tr(context, 'Đơn hàng đã bị hủy', 'Order has been cancelled');
       default:
         return '';
     }
@@ -888,25 +907,25 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   String _getStatusDisplayText(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'Chờ xác nhận';
+        return tr(context, 'Chờ xác nhận', 'Awaiting confirmation');
       case 'confirmed':
-        return 'Đã xác nhận';
+        return tr(context, 'Đã xác nhận', 'Confirmed');
       case 'warehouse_received':
-        return 'Đã nhận vào kho';
+        return tr(context, 'Đã nhận vào kho', 'Received at warehouse');
       case 'preparing':
-        return 'Đang chuẩn bị';
+        return tr(context, 'Đang chuẩn bị', 'Preparing');
       case 'ready_for_pickup':
-        return 'Sẵn sàng lấy hàng';
+        return tr(context, 'Sẵn sàng lấy hàng', 'Ready for pickup');
       case 'picked_up':
-        return 'Đã lấy hàng';
+        return tr(context, 'Đã lấy hàng', 'Picked up');
       case 'in_transit':
-        return 'Đang giao hàng';
+        return tr(context, 'Đang giao hàng', 'Out for delivery');
       case 'delivered':
-        return 'Đã giao hàng';
+        return tr(context, 'Đã giao hàng', 'Delivered');
       case 'cancelled':
-        return 'Đã hủy';
+        return tr(context, 'Đã hủy', 'Cancelled');
       case 'returned':
-        return 'Đã trả lại';
+        return tr(context, 'Đã trả lại', 'Returned');
       default:
         return status;
     }
@@ -972,9 +991,9 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     final date = DateTime(dateTime.year, dateTime.month, dateTime.day);
     
     if (date == today) {
-      return 'Hôm nay';
+      return tr(context, 'Hôm nay', 'Today');
     } else if (date == today.subtract(const Duration(days: 1))) {
-      return 'Hôm qua';
+      return tr(context, 'Hôm qua', 'Yesterday');
     } else {
       return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
     }

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
-import '../../../l10n/app_localizations.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/tr.dart';
 import '../../../providers/order_provider.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/language_provider.dart';
 import '../../../services/qr_service.dart';
 import '../tracking/order_tracking_screen.dart';
+import 'cancel_order_screen.dart';
 
 class OrderDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -63,12 +64,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final order = _orderDetails ?? widget.order;
-    final l10n = AppLocalizations.of(context);
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(order['order_number'] ?? (l10n?.isVietnamese == true ? 'Chi tiết đơn hàng' : 'Order Details')),
+        title: Text(
+          order['order_number'] ??
+              tr(context, 'Chi tiết đơn hàng', 'Order details'),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.dark),
@@ -122,7 +125,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            AppUtils.getStatusText(order['status']),
+                            _getStatusDisplayText(order['status']?.toString() ?? ''),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
@@ -149,55 +152,79 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
                     // Order Info Section
                     _buildSection(
-                      title: 'Thông tin đơn hàng',
+                      title: tr(context, 'Thông tin đơn hàng', 'Order information'),
                       icon: Icons.receipt_long,
                       child: Column(
                         children: [
-                          _buildInfoRow('Mã đơn hàng', order['order_number'] ?? 'N/A'),
                           _buildInfoRow(
-                            'Thời gian đặt',
+                            tr(context, 'Mã đơn hàng', 'Order ID'),
+                            order['order_number'] ?? 'N/A',
+                          ),
+                          _buildInfoRow(
+                            tr(context, 'Thời gian đặt', 'Booked at'),
                             AppUtils.formatDateTime(DateTime.parse(order['created_at'])),
                           ),
-                          _buildInfoRow('Loại xe', _getVehicleText(order['vehicle_type'])),
+                          _buildInfoRow(
+                            tr(context, 'Loại xe', 'Vehicle type'),
+                            _getVehicleText(order['vehicle_type']),
+                          ),
                           if (order['distance'] != null)
-                            _buildInfoRow('Khoảng cách', '${order['distance']} km'),
+                            _buildInfoRow(
+                              tr(context, 'Khoảng cách', 'Distance'),
+                              '${order['distance']} km',
+                            ),
                           if (order['duration'] != null)
-                            _buildInfoRow('Thời gian dự kiến', order['duration']),
+                            _buildInfoRow(
+                              tr(context, 'Thời gian dự kiến', 'Estimated time'),
+                              order['duration'],
+                            ),
                         ],
                       ),
                     ),
 
                     // QR Code Section - For warehouse staff to scan
                     _buildSection(
-                      title: 'Mã QR đơn hàng',
+                      title: tr(context, 'Mã QR đơn hàng', 'Order QR code'),
                       icon: Icons.qr_code_2,
                       child: Center(
                         child: QrService.buildOrderQrWidget(
                           orderId: int.parse(order['id'].toString()),
                           size: 220.0,
                           showLabel: true,
+                          label: tr(
+                            context,
+                            'Mã đơn hàng: #${order['id']}',
+                            'Order ID: #${order['id']}',
+                          ),
+                          hint: tr(
+                            context,
+                            'Nhân viên vui lòng quét để xác nhận',
+                            'Staff: please scan to confirm',
+                          ),
                         ),
                       ),
                     ),
 
                     // Route Section
                     _buildSection(
-              title: 'Tuyến đường',
+              title: tr(context, 'Tuyến đường', 'Route'),
               icon: Icons.route,
               child: Column(
                 children: [
                   _buildRoutePoint(
                     icon: Icons.circle,
                     iconColor: AppColors.primary,
-                    title: 'Điểm đón hàng',
-                    address: order['pickup_address'] ?? 'Không có thông tin',
+                    title: tr(context, 'Điểm đón hàng', 'Pickup point'),
+                    address: order['pickup_address'] ??
+                        tr(context, 'Không có thông tin', 'No information'),
                     isFirst: true,
                   ),
                   _buildRoutePoint(
                     icon: Icons.location_on,
                     iconColor: Colors.green,
-                    title: 'Điểm giao hàng',
-                    address: order['delivery_address'] ?? 'Không có thông tin',
+                    title: tr(context, 'Điểm giao hàng', 'Drop-off point'),
+                    address: order['delivery_address'] ??
+                        tr(context, 'Không có thông tin', 'No information'),
                     isFirst: false,
                   ),
                 ],
@@ -207,14 +234,20 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     // Recipient Info
                     if (order['recipient_name'] != null || order['recipient_phone'] != null)
                       _buildSection(
-                title: 'Thông tin người nhận',
+                title: tr(context, 'Thông tin người nhận', 'Recipient information'),
                 icon: Icons.person_outline,
                 child: Column(
                   children: [
                     if (order['recipient_name'] != null)
-                      _buildInfoRow('Tên người nhận', order['recipient_name']),
+                      _buildInfoRow(
+                        tr(context, 'Tên người nhận', 'Recipient name'),
+                        order['recipient_name'],
+                      ),
                     if (order['recipient_phone'] != null)
-                      _buildInfoRow('Số điện thoại', order['recipient_phone']),
+                      _buildInfoRow(
+                        tr(context, 'Số điện thoại', 'Phone number'),
+                        order['recipient_phone'],
+                      ),
                   ],
                 ),
               ),
@@ -222,7 +255,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     // Services Section
                     if (order['services'] != null && (order['services'] as List).isNotEmpty)
                       _buildSection(
-                title: 'Dịch vụ thêm',
+                title: tr(context, 'Dịch vụ thêm', 'Add-on services'),
                 icon: Icons.miscellaneous_services,
                 child: Wrap(
                   spacing: 8,
@@ -254,7 +287,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     // Notes Section
                     if (order['notes'] != null && order['notes'].toString().isNotEmpty)
                       _buildSection(
-                title: 'Ghi chú',
+                title: tr(context, 'Ghi chú', 'Notes'),
                 icon: Icons.note_alt_outlined,
                 child: Container(
                   width: double.infinity,
@@ -264,7 +297,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    order['notes'],
+                    _localizeStoredNotes(order['notes'].toString()),
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.dark,
@@ -276,29 +309,29 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
                     // Price Breakdown Section
                     _buildSection(
-              title: 'Chi tiết giá',
+              title: tr(context, 'Chi tiết giá', 'Price details'),
               icon: Icons.payments_outlined,
               child: Column(
                 children: [
                   if (order['base_fare'] != null)
                     _buildPriceRow(
-                      'Cước phí cơ bản',
+                      tr(context, 'Cước phí cơ bản', 'Base fare'),
                       order['base_fare'].toDouble(),
                     ),
                   if (order['service_fee'] != null && order['service_fee'] > 0)
                     _buildPriceRow(
-                      'Phí dịch vụ',
+                      tr(context, 'Phí dịch vụ', 'Service fees'),
                       order['service_fee'].toDouble(),
                     ),
                   if (order['discount'] != null && order['discount'] > 0)
                     _buildPriceRow(
-                      'Giảm giá',
+                      tr(context, 'Giảm giá', 'Discount'),
                       -order['discount'].toDouble(),
                       color: Colors.green,
                     ),
                   const Divider(height: 24),
                   _buildPriceRow(
-                    'Tổng cộng',
+                    tr(context, 'Tổng cộng', 'Total'),
                     order['total_amount']?.toDouble() ?? 0,
                     isTotal: true,
                   ),
@@ -309,7 +342,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     // Driver Info (if assigned)
                     if (order['driver_name'] != null)
                       _buildSection(
-                title: 'Thông tin tài xế',
+                title: tr(context, 'Thông tin tài xế', 'Driver information'),
                 icon: Icons.person,
                 child: Row(
                   children: [
@@ -389,7 +422,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () {
-                      _showCancelDialog(context);
+                      _goToCancelOrder(order);
                     },
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -398,9 +431,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'Hủy đơn',
-                      style: TextStyle(
+                    child: Text(
+                      tr(context, 'Hủy đơn', 'Cancel order'),
+                      style: const TextStyle(
                         color: Colors.red,
                         fontWeight: FontWeight.bold,
                       ),
@@ -426,9 +459,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Theo dõi đơn hàng',
-                    style: TextStyle(
+                  child: Text(
+                    tr(context, 'Theo dõi đơn hàng', 'Track order'),
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -617,15 +650,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   String _getStatusDescription(String? status) {
     switch (status) {
       case AppConstants.statusPending:
-        return 'Đơn hàng đang chờ xác nhận';
+        return tr(context, 'Đơn hàng đang chờ xác nhận', 'Order awaiting confirmation');
       case AppConstants.statusProcessing:
-        return 'Đang tìm tài xế';
+        return tr(context, 'Đang tìm tài xế', 'Looking for a driver');
       case AppConstants.statusShipped:
-        return 'Đang trên đường giao hàng';
+        return tr(context, 'Đang trên đường giao hàng', 'On the way for delivery');
       case AppConstants.statusDelivered:
-        return 'Đã giao hàng thành công';
+        return tr(context, 'Đã giao hàng thành công', 'Delivered successfully');
       case AppConstants.statusCancelled:
-        return 'Đơn hàng đã bị hủy';
+        return tr(context, 'Đơn hàng đã bị hủy', 'Order has been cancelled');
       default:
         return '';
     }
@@ -634,7 +667,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   String _getVehicleText(String? vehicleType) {
     switch (vehicleType) {
       case 'motorcycle':
-        return '🏍️ Xe máy';
+        return tr(context, '🏍️ Xe máy', '🏍️ Motorcycle');
       case 'van_500':
         return '🚚 Van 500kg';
       case 'van_750':
@@ -642,7 +675,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       case 'van_1000':
         return '🚚 Van 1000kg';
       default:
-        return 'Xe giao hàng';
+        return tr(context, 'Xe giao hàng', 'Delivery vehicle');
     }
   }
 
@@ -660,7 +693,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       });
 
     return _buildSection(
-      title: 'Lịch sử trạng thái',
+      title: tr(context, 'Lịch sử trạng thái', 'Status history'),
       icon: Icons.timeline,
       child: Column(
         children: List.generate(sortedHistory.length, (index) {
@@ -830,8 +863,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Lý do: $reason',
-                            style: TextStyle(
+                            '${tr(context, 'Lý do', 'Reason')}: $reason',
+                            style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.warning,
                               height: 1.4,
@@ -853,25 +886,25 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   String _getStatusDisplayText(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'Chờ xác nhận';
+        return tr(context, 'Chờ xác nhận', 'Awaiting confirmation');
       case 'confirmed':
-        return 'Đã xác nhận';
+        return tr(context, 'Đã xác nhận', 'Confirmed');
       case 'warehouse_received':
-        return 'Đã nhận vào kho';
+        return tr(context, 'Đã nhận vào kho', 'Received at warehouse');
       case 'preparing':
-        return 'Đang chuẩn bị';
+        return tr(context, 'Đang chuẩn bị', 'Preparing');
       case 'ready_for_pickup':
-        return 'Sẵn sàng lấy hàng';
+        return tr(context, 'Sẵn sàng lấy hàng', 'Ready for pickup');
       case 'picked_up':
-        return 'Đã lấy hàng';
+        return tr(context, 'Đã lấy hàng', 'Picked up');
       case 'in_transit':
-        return 'Đang giao hàng';
+        return tr(context, 'Đang giao hàng', 'Out for delivery');
       case 'delivered':
-        return 'Đã giao hàng';
+        return tr(context, 'Đã giao hàng', 'Delivered');
       case 'cancelled':
-        return 'Đã hủy';
+        return tr(context, 'Đã hủy', 'Cancelled');
       case 'returned':
-        return 'Đã trả lại';
+        return tr(context, 'Đã trả lại', 'Returned');
       default:
         return status;
     }
@@ -927,6 +960,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     }
   }
 
+  /// Ghi chú cũ có thể chứa nhãn tiếng Việt đã lưu trong DB.
+  String _localizeStoredNotes(String notes) {
+    final isEn = context.read<LanguageProvider>().isEnglish;
+    if (!isEn) return notes;
+    return notes
+        .replaceAll('Người nhận:', 'Recipient:')
+        .replaceAll('Người nhận', 'Recipient');
+  }
+
   String _formatTime(DateTime dateTime) {
     return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
@@ -937,39 +979,29 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     final date = DateTime(dateTime.year, dateTime.month, dateTime.day);
     
     if (date == today) {
-      return 'Hôm nay';
+      return tr(context, 'Hôm nay', 'Today');
     } else if (date == today.subtract(const Duration(days: 1))) {
-      return 'Hôm qua';
+      return tr(context, 'Hôm qua', 'Yesterday');
     } else {
       return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
     }
   }
 
-  void _showCancelDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hủy đơn hàng'),
-        content: const Text('Bạn có chắc chắn muốn hủy đơn hàng này không?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Không'),
-          ),
-          TextButton(
-            onPressed: () {
-              // TODO: Cancel order
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
-            child: const Text(
-              'Hủy đơn',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
+  Future<void> _goToCancelOrder(Map<String, dynamic> order) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CancelOrderScreen(order: order),
       ),
     );
+
+    if (result == true && mounted) {
+      // Đơn đã được hủy thành công, làm mới chi tiết đơn và báo về màn hình trước
+      await _loadOrderDetails();
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    }
   }
 }
 

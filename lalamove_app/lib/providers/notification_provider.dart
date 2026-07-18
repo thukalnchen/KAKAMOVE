@@ -5,6 +5,7 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/notification_model.dart';
+import '../services/session_manager.dart';
 import '../utils/constants.dart';
 
 class NotificationProvider with ChangeNotifier {
@@ -304,6 +305,9 @@ class NotificationProvider with ChangeNotifier {
               .map((json) => NotificationModel.fromJson(json))
               .toList();
         }
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        print('Failed to fetch notifications: ${response.statusCode}');
+        SessionManager.handleSessionExpired();
       } else {
         print('Failed to fetch notifications: ${response.statusCode}');
       }
@@ -337,6 +341,8 @@ class NotificationProvider with ChangeNotifier {
           _unreadCount = data['data']['unread_count'];
           notifyListeners();
         }
+      } else if (SessionManager.isAuthError(response.statusCode)) {
+        SessionManager.handleSessionExpired();
       }
     } catch (e) {
       print('Error fetching unread count: $e');
