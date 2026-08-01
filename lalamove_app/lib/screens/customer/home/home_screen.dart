@@ -6,6 +6,7 @@ import '../../../providers/notification_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/tr.dart';
+import '../../../widgets/promo_dialog.dart';
 import '../../common/notifications/notification_history_screen.dart';
 import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
@@ -35,6 +36,15 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserOrders();
       _loadNotifications();
+      _showPromoDialog();
+    });
+  }
+
+  void _showPromoDialog() {
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) {
+        PromoDialog.show(context);
+      }
     });
   }
 
@@ -86,6 +96,22 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         children: _screens,
       ),
+      floatingActionButton: _currentIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => PromoDialog.show(context),
+              backgroundColor: AppColors.primary,
+              elevation: 6,
+              icon: const Icon(Icons.card_giftcard_rounded, color: Colors.white),
+              label: const Text(
+                'Ưu đãi',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            )
+          : null,
       bottomNavigationBar: Builder(
         builder: (context) {
           final l10n = AppLocalizations.of(context);
