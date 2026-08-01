@@ -87,6 +87,13 @@ JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 - `GEMINI_API_KEY` — key Google AI Studio (chatbot Trung tâm trợ giúp)
 - `SMTP_USER` / `SMTP_PASS` / `EMAIL_FROM` — Gmail + App Password (OTP quên mật khẩu)
 
+| File | Commit lên GitHub? | Mục đích |
+|------|-------------------|----------|
+| `backend/config.env.example` | **Có** — giữ trong repo | File mẫu: tên biến + ghi chú, **không** có key thật |
+| `backend/config.env` | **Không** — đã `.gitignore` | File bạn dùng khi chạy local, điền key/password thật |
+
+Sau khi clone: `copy backend\config.env.example backend\config.env` rồi điền giá trị của bạn.
+
 Trong app Flutter, webhook Discord (nếu dùng) đặt tại:
 `lalamove_app/lib/services/discord_webhook_service.dart` → `_webhookUrl`
 
