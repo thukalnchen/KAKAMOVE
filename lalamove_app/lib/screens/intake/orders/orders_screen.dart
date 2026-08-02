@@ -21,7 +21,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
   }
 
   @override
@@ -49,11 +49,23 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
         elevation: 0,
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: EdgeInsets.zero,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 13),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 12),
           tabs: [
             Tab(text: l10n?.pending ?? 'Chờ nhận'),
             Tab(text: l10n?.isVietnamese == true ? 'Đã nhận' : 'Received'),
             Tab(text: l10n?.isVietnamese == true ? 'Đã phân loại' : 'Classified'),
             Tab(text: l10n?.isVietnamese == true ? 'Sẵn sàng' : 'Ready'),
+            Tab(text: l10n?.isVietnamese == true ? 'Đã phân TX' : 'Assigned'),
+            Tab(text: l10n?.isVietnamese == true ? 'Đang giao' : 'Delivering'),
+            Tab(text: l10n?.isVietnamese == true ? 'Hoàn thành' : 'Done'),
           ],
         ),
       ),
@@ -88,6 +100,9 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
               _buildOrdersList(warehouseProvider.receivedOrders, 'received'),
               _buildOrdersList(warehouseProvider.classifiedOrders, 'classified'),
               _buildOrdersList(warehouseProvider.readyOrders, 'ready'),
+              _buildOrdersList(warehouseProvider.assignedOrders, 'assigned'),
+              _buildOrdersList(warehouseProvider.inTransitOrders, 'in_transit'),
+              _buildOrdersList(warehouseProvider.deliveredOrders, 'delivered'),
             ],
           );
         },
@@ -238,33 +253,11 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
   }
 
   Color _getStatusColor(String status) {
-    switch (status) {
-      case OrderStatus.pending:
-        return Colors.orange;
-      case OrderStatus.receivedAtWarehouse:
-        return Colors.blue;
-      case OrderStatus.classified:
-        return Colors.purple;
-      case OrderStatus.readyForPickup:
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
+    return OrderStatus.getStatusColor(status);
   }
 
   String _getStatusText(String status) {
-    switch (status) {
-      case OrderStatus.pending:
-        return 'Chờ nhận';
-      case OrderStatus.receivedAtWarehouse:
-        return 'Đã nhận';
-      case OrderStatus.classified:
-        return 'Đã phân loại';
-      case OrderStatus.readyForPickup:
-        return 'Sẵn sàng';
-      default:
-        return 'Không xác định';
-    }
+    return OrderStatus.getDisplayName(status);
   }
 
   String _formatCurrency(double amount) => formatVnd(amount);

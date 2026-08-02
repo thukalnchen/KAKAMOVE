@@ -388,8 +388,9 @@ const PORT = process.env.PORT || 3000;
 const startServer = async () => {
   try {
     await connectDB();
-    server.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
+      console.log(`📱 Điện thoại cùng WiFi: http://<IP-máy-tính>:${PORT}/api`);
       console.log(`📊 Environment: ${process.env.NODE_ENV}`);
     });
   } catch (error) {

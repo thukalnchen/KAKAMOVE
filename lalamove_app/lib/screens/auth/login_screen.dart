@@ -186,13 +186,19 @@ class _LoginScreenState extends State<LoginScreen> {
         targetScreen = const AdminManagementScreen();
         break;
       default:
+        final message = role == 'shipper' || role == UserRole.driver
+            ? tr(
+                context,
+                'Đây là app khách hàng/nhân viên. Tài xế vui lòng đăng nhập app Shipper (app_giaohang).',
+                'This app is for customers and staff. Drivers should use the Shipper app (app_giaohang).',
+              )
+            : tr(context, 'Role "$role" chưa được hỗ trợ',
+                'Role "$role" is not supported');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              tr(context, 'Role "$role" chưa được hỗ trợ',
-                  'Role "$role" is not supported'),
-            ),
+            content: Text(message),
             backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 5),
           ),
         );
         return;

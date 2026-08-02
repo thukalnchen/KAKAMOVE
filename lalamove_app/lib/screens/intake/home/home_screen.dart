@@ -59,6 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {
                 _currentIndex = index;
               });
+              if (index == 1 || index == 2) {
+                _loadData();
+              }
             },
             type: BottomNavigationBarType.fixed,
             selectedItemColor: AppColors.primary,

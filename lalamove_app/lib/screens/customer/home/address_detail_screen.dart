@@ -110,17 +110,35 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardOpen = bottomInset > 0;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    // Bản đồ cố định ~36% màn hình (ngắn như layout cũ), thu nhỏ khi gõ bàn phím.
+    final mapHeight = keyboardOpen
+        ? screenHeight * 0.2
+        : (screenHeight * 0.36).clamp(220.0, 320.0);
+
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
       body: Column(
         children: [
           SafeArea(
             bottom: false,
             child: _buildHeader(),
           ),
-          Expanded(child: _buildMap()),
-          if (_isDropoff) _buildDeliverySlipBanner(),
-          _buildDetailForm(),
+          SizedBox(
+            height: mapHeight,
+            child: _buildMap(),
+          ),
+          if (_isDropoff && !keyboardOpen) _buildDeliverySlipBanner(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: bottomInset),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: _buildDetailForm(),
+            ),
+          ),
         ],
       ),
     );
@@ -172,7 +190,7 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
   }
 
   void _showDeliverySlipInfo() {
-  showModalBottomSheet<void>(
+    showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -266,8 +284,8 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
         ),
       );
     },
-  );
-}
+    );
+  }
 
   Widget _buildHeader() {
     return Padding(
@@ -414,11 +432,14 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
           ),
         ],
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: Column(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -638,7 +659,6 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }

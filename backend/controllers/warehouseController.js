@@ -12,7 +12,11 @@ exports.getWarehouseOrders = async (req, res) => {
         u.email as customer_email
       FROM orders o
       LEFT JOIN users u ON o.user_id = u.id
-      WHERE o.status IN ('pending', 'received_at_warehouse', 'classified', 'ready_for_pickup')
+      WHERE o.status IN (
+        'pending', 'received_at_warehouse', 'classified', 'ready_for_pickup',
+        'assigned_to_driver', 'in_transit', 'delivered', 'failed_delivery',
+        'returning', 'returned'
+      )
       ORDER BY o.created_at DESC
     `;
     
@@ -264,8 +268,8 @@ exports.assignDriver = async (req, res) => {
     }
     
     // Get driver info
-    const driverQuery = 'SELECT * FROM users WHERE id = $1 AND role = $2';
-    const driverResult = await pool.query(driverQuery, [driver_id, 'driver']);
+    const driverQuery = `SELECT * FROM users WHERE id = $1 AND role IN ('driver', 'shipper')`;
+    const driverResult = await pool.query(driverQuery, [driver_id]);
     
     if (driverResult.rows.length === 0) {
       return res.status(404).json({
@@ -319,14 +323,29 @@ exports.assignDriver = async (req, res) => {
 };
 
 // Get available drivers
+const VEHICLE_TYPE_GROUPS = {
+  bike: ['bike', 'motorcycle'],
+  car: ['car', 'pickup'],
+  van: ['van', 'van_500', 'van_750', 'van_1000', 'truck_500'],
+  truck: [
+    'truck',
+    'truck_750',
+    'truck_1000',
+    'truck_1250',
+    'truck_1500',
+    'truck_2000',
+    'truck_2500',
+    'truck_3500',
+    'truck_5000',
+  ],
+};
+
 exports.getAvailableDrivers = async (req, res) => {
   try {
     const { vehicle_type } = req.query;
     
     console.log('📡 getAvailableDrivers called with vehicle_type:', vehicle_type);
     
-    // Query lấy danh sách tài xế + đếm số đơn đang giao
-    // Note: role='shipper' vì trong database người giao hàng có role là 'shipper'
     let query = `
       SELECT 
         u.id,
@@ -335,19 +354,20 @@ exports.getAvailableDrivers = async (req, res) => {
         u.vehicle_type,
         u.vehicle_number,
         u.vehicle_registration,
-        COUNT(o.id) FILTER (WHERE o.status IN ('assigned_to_driver', 'picked_up', 'in_delivery')) as current_orders
+        COUNT(o.id) FILTER (WHERE o.status IN ('assigned_to_driver', 'picked_up', 'in_delivery', 'in_transit')) as current_orders
       FROM users u
       LEFT JOIN orders o ON o.shipper_id = u.id 
-        AND o.status IN ('assigned_to_driver', 'picked_up', 'in_delivery')
-      WHERE u.role = 'shipper'
+        AND o.status IN ('assigned_to_driver', 'picked_up', 'in_delivery', 'in_transit')
+      WHERE u.role IN ('driver', 'shipper')
+        AND (u.status = 'active' OR u.status IS NULL)
     `;
     
     const params = [];
     
-    // Lọc theo vehicle_type nếu có
     if (vehicle_type) {
-      query += ' AND u.vehicle_type = $1';
-      params.push(vehicle_type);
+      const types = VEHICLE_TYPE_GROUPS[vehicle_type] || [vehicle_type];
+      params.push(types);
+      query += ` AND (u.vehicle_type = ANY($${params.length}) OR u.vehicle_type IS NULL)`;
     }
     
     query += ' GROUP BY u.id, u.full_name, u.phone, u.vehicle_type, u.vehicle_number, u.vehicle_registration';

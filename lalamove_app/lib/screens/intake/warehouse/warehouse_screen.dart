@@ -89,30 +89,25 @@ class _WarehouseScreenState extends State<WarehouseScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: false,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
           tabs: [
             Tab(
-              text: l10n?.isVietnamese == true ? 'Cần phân loại' : 'Need Classification',
-              icon: Badge(
-                isLabelVisible: receivedOrders.isNotEmpty,
-                label: Text('${receivedOrders.length}'),
-                child: const Icon(Icons.category),
-              ),
+              text: l10n?.isVietnamese == true
+                  ? 'Cần phân loại (${receivedOrders.length})'
+                  : 'Need Classification (${receivedOrders.length})',
             ),
             Tab(
-              text: l10n?.isVietnamese == true ? 'Đã phân loại' : 'Classified',
-              icon: Badge(
-                isLabelVisible: classifiedOrders.isNotEmpty,
-                label: Text('${classifiedOrders.length}'),
-                child: const Icon(Icons.check_circle_outline),
-              ),
+              text: l10n?.isVietnamese == true
+                  ? 'Đã phân loại (${classifiedOrders.length})'
+                  : 'Classified (${classifiedOrders.length})',
             ),
             Tab(
-              text: l10n?.isVietnamese == true ? 'Sẵn sàng' : 'Ready',
-              icon: Badge(
-                isLabelVisible: readyOrders.isNotEmpty,
-                label: Text('${readyOrders.length}'),
-                child: const Icon(Icons.local_shipping),
-              ),
+              text: l10n?.isVietnamese == true
+                  ? 'Sẵn sàng (${readyOrders.length})'
+                  : 'Ready (${readyOrders.length})',
             ),
           ],
         ),
@@ -264,14 +259,13 @@ class _OrderCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: OrderStatus.getStatusColor(order.status)
-                          .withOpacity(0.2),
+                      color: OrderStatus.getStatusColor(order.status),
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       OrderStatus.getStatusName(order.status),
                       style: AppTextStyles.bodySmall.copyWith(
-                        color: OrderStatus.getStatusColor(order.status),
+                        color: Colors.white,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -357,7 +351,13 @@ class _OrderCard extends StatelessWidget {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: onTap,
-                    icon: const Icon(Icons.category, size: 18),
+                    icon: Icon(
+                      actionLabel == 'Phân tài xế' ||
+                              actionLabel == 'Assign Driver'
+                          ? Icons.assignment_ind
+                          : Icons.category,
+                      size: 18,
+                    ),
                     label: Text(actionLabel!),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(

@@ -20,19 +20,6 @@ class _OrdersScreenState extends State<OrdersScreen>
     with SingleTickerProviderStateMixin {
   static const Color _orange = Color(0xFFF97316);
 
-  static const List<String> _activeStatuses = [
-    'pending',
-    'confirmed',
-    'accepted',
-    'processing',
-    'shipped',
-    'in_transit',
-    'picking_up',
-    'delivering',
-  ];
-  static const List<String> _completedStatuses = ['delivered', 'completed'];
-  static const List<String> _cancelledStatuses = ['cancelled', 'rejected'];
-
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -41,15 +28,32 @@ class _OrdersScreenState extends State<OrdersScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadOrders();
+      final orderProvider = Provider.of<OrderProvider>(context, listen: false);
+      orderProvider.addListener(_onOrderProviderUpdate);
+    });
+  }
+
+  void _onOrderProviderUpdate() {
+    if (!mounted) return;
+    final orderProvider = Provider.of<OrderProvider>(context, listen: false);
+    if (orderProvider.consumeCompletedTabSwitch() != null && _tabController.index != 1) {
+      _tabController.animateTo(1);
+    }
   }
 
   @override
   void dispose() {
+    final orderProvider = Provider.of<OrderProvider>(context, listen: false);
+    orderProvider.removeListener(_onOrderProviderUpdate);
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
+
+  Color _statusColor(String? status) =>
+      OrderStatus.getStatusColor(OrderStatus.normalize(status));
 
   Future<void> _loadOrders() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -89,43 +93,59 @@ class _OrdersScreenState extends State<OrdersScreen>
   }
 
   String _getStatusLabel(BuildContext context, String? status) {
-    switch ((status ?? '').toLowerCase()) {
-      case 'pending':
-        return tr(context, 'Chờ xử lý', 'Pending');
-      case 'confirmed':
-      case 'accepted':
-        return tr(context, 'Đã xác nhận', 'Confirmed');
-      case 'processing':
-        return tr(context, 'Đang xử lý', 'Processing');
-      case 'shipped':
-      case 'in_transit':
-      case 'delivering':
-        return tr(context, 'Đang giao', 'In transit');
-      case 'picking_up':
-        return tr(context, 'Đang lấy hàng', 'Picking up');
-      case 'delivered':
-      case 'completed':
-        return tr(context, 'Đã giao', 'Delivered');
-      case 'cancelled':
-      case 'rejected':
-        return tr(context, 'Đã hủy', 'Cancelled');
+    final vi = OrderStatus.getDisplayName(status ?? '');
+    switch (OrderStatus.normalize(status)) {
+      case OrderStatus.pending:
+        return tr(context, vi, 'Pending');
+      case OrderStatus.receivedAtWarehouse:
+        return tr(context, vi, 'Received at warehouse');
+      case OrderStatus.classified:
+        return tr(context, vi, 'Classified');
+      case OrderStatus.readyForPickup:
+        return tr(context, vi, 'Ready for pickup');
+      case OrderStatus.assignedToDriver:
+        return tr(context, vi, 'Driver on the way');
+      case OrderStatus.inTransit:
+        return tr(context, 'Đang giao hàng', 'Delivering');
+      case OrderStatus.delivered:
+        return tr(context, vi, 'Delivered');
+      case OrderStatus.cancelled:
+        return tr(context, vi, 'Cancelled');
+      case OrderStatus.failedDelivery:
+        return tr(context, vi, 'Delivery failed');
       default:
-        return status ?? '';
+        return vi;
     }
   }
 
   bool _canCancelOrder(String status) {
-    final cannotCancelStatuses = ['delivered', 'cancelled', 'shipped', 'in_transit'];
-    return !cannotCancelStatuses.contains(status);
+    final normalized = OrderStatus.normalize(status);
+    return OrderStatus.isActive(normalized) &&
+        normalized != OrderStatus.inTransit &&
+        normalized != OrderStatus.assignedToDriver;
+  }
+
+  bool _hasAssignedDriver(Map<String, dynamic> order) {
+    final hasDriver = order['shipper_id'] != null ||
+        order['driver_id'] != null ||
+        order['driver_name'] != null;
+    if (!hasDriver) return false;
+
+    final status = OrderStatus.normalize(order['status']?.toString());
+    return status == OrderStatus.assignedToDriver ||
+        status == OrderStatus.inTransit ||
+        status == 'delivering' ||
+        status == 'picked_up' ||
+        status == 'in_delivery';
   }
 
   List<Map<String, dynamic>> _filterOrders(
     List<Map<String, dynamic>> orders,
-    List<String> statuses,
+    bool Function(String? status) statusMatch,
   ) {
     return orders.where((order) {
-      final status = (order['status'] ?? '').toString();
-      if (!statuses.contains(status)) return false;
+      final status = OrderStatus.normalize(order['status']?.toString());
+      if (!statusMatch(status)) return false;
       if (_searchQuery.trim().isEmpty) return true;
 
       final q = _searchQuery.trim().toLowerCase();
@@ -186,19 +206,19 @@ class _OrdersScreenState extends State<OrdersScreen>
                       _buildOrdersList(
                         _filterOrders(
                           orderProvider.orders,
-                          _activeStatuses,
+                          OrderStatus.isActive,
                         ),
                       ),
                       _buildOrdersList(
                         _filterOrders(
                           orderProvider.orders,
-                          _completedStatuses,
+                          OrderStatus.isCompleted,
                         ),
                       ),
                       _buildOrdersList(
                         _filterOrders(
                           orderProvider.orders,
-                          _cancelledStatuses,
+                          OrderStatus.isCancelled,
                         ),
                       ),
                     ],
@@ -396,12 +416,12 @@ class _OrdersScreenState extends State<OrdersScreen>
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: AppUtils.getStatusColor(order['status']).withOpacity(0.1),
+                            color: _statusColor(order['status']).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             _getVehicleIcon(order['vehicle_type']),
-                            color: AppUtils.getStatusColor(order['status']),
+                            color: _statusColor(order['status']),
                             size: 24,
                           ),
                         ),
@@ -443,7 +463,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: AppUtils.getStatusColor(order['status']),
+                        color: _statusColor(order['status']),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -524,6 +544,58 @@ class _OrdersScreenState extends State<OrdersScreen>
               const SizedBox(height: 16),
               const Divider(height: 1),
               const SizedBox(height: 12),
+
+              if (_hasAssignedDriver(order)) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.primary.withOpacity(0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.local_shipping,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              order['driver_name'] ??
+                                  tr(context, 'Tài xế', 'Driver'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (order['driver_plate'] != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                order['driver_plate'],
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.grey,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               // Footer: Price + Time + Cancel Button + Arrow
               Row(

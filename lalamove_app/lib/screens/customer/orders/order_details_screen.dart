@@ -340,7 +340,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
             ),
 
                     // Driver Info (if assigned)
-                    if (order['driver_name'] != null)
+                    if (order['driver_name'] != null ||
+                        order['shipper_id'] != null ||
+                        order['driver_id'] != null)
                       _buildSection(
                 title: tr(context, 'Thông tin tài xế', 'Driver information'),
                 icon: Icons.person,
@@ -365,7 +367,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            order['driver_name'],
+                            order['driver_name'] ??
+                                tr(context, 'Tài xế', 'Driver'),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
@@ -379,6 +382,27 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                                 color: AppColors.grey,
                                 fontSize: 14,
                               ),
+                            ),
+                          ],
+                          if (order['driver_plate'] != null) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.directions_car,
+                                  size: 14,
+                                  color: AppColors.grey,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  order['driver_plate'],
+                                  style: const TextStyle(
+                                    color: AppColors.dark,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ],
@@ -895,6 +919,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         return tr(context, 'Đang chuẩn bị', 'Preparing');
       case 'ready_for_pickup':
         return tr(context, 'Sẵn sàng lấy hàng', 'Ready for pickup');
+      case 'assigned_to_driver':
+        return tr(context, 'Tài xế đang tới', 'Driver on the way');
       case 'picked_up':
         return tr(context, 'Đã lấy hàng', 'Picked up');
       case 'in_transit':

@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 
+import 'vehicle_type.dart';
 import '../utils/tr.dart';
 
 class RideVehicleType {
@@ -24,6 +25,20 @@ class RideVehicleType {
 
   String displayName(BuildContext context) =>
       tr(context, name, RideVehicleData.englishNameById[id] ?? name);
+
+  VehicleType toVehicleType() {
+    return VehicleType(
+      id: id,
+      name: name,
+      assetPath: assetPath,
+      description: description,
+      dimensions: capacity,
+      maxWeight: availability,
+      availability: availability,
+      isPassengerRide: true,
+      additionalServices: const [],
+    );
+  }
 }
 
 class _R {

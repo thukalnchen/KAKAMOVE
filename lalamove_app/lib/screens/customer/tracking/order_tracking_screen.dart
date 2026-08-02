@@ -819,7 +819,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          if (order['driver_name'] != null || order['shipper_name'] != null)
+          if (order['driver_name'] != null ||
+              order['shipper_name'] != null ||
+              order['shipper_id'] != null ||
+              order['driver_id'] != null)
             Row(
               children: [
                 Container(
@@ -847,6 +850,23 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                         Text(
                           order['driver_phone'] ?? order['shipper_phone'] ?? '',
                           style: const TextStyle(color: AppColors.grey, fontSize: 14),
+                        ),
+                      ],
+                      if (order['driver_plate'] != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.directions_car, size: 14, color: AppColors.grey),
+                            const SizedBox(width: 4),
+                            Text(
+                              order['driver_plate'],
+                              style: const TextStyle(
+                                color: AppColors.dark,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
@@ -916,6 +936,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         return tr(context, 'Đang chuẩn bị', 'Preparing');
       case 'ready_for_pickup':
         return tr(context, 'Sẵn sàng lấy hàng', 'Ready for pickup');
+      case 'assigned_to_driver':
+        return tr(context, 'Tài xế đang tới', 'Driver on the way');
       case 'picked_up':
         return tr(context, 'Đã lấy hàng', 'Picked up');
       case 'in_transit':

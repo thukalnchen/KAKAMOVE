@@ -15,6 +15,23 @@ class SessionManager {
   static bool isAuthError(int statusCode) =>
       statusCode == 401 || statusCode == 403;
 
+  static void showSnackBar({
+    required String message,
+    Color backgroundColor = AppColors.primary,
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    final overlayContext = navigatorKey.currentState?.overlay?.context;
+    if (overlayContext == null) return;
+    ScaffoldMessenger.of(overlayContext).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: backgroundColor,
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   static Future<void> handleSessionExpired() async {
     if (_isHandling) return;
     _isHandling = true;

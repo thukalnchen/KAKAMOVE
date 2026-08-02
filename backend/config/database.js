@@ -62,10 +62,22 @@ const createTables = async () => {
       )
     `);
 
-    // Add vehicle_registration column to users table for drivers
+    // Driver vehicle fields on users table
     await pool.query(`
       DO $$ 
       BEGIN
+        BEGIN
+          ALTER TABLE users ADD COLUMN vehicle_type VARCHAR(50);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE users ADD COLUMN vehicle_number VARCHAR(50);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
         BEGIN
           ALTER TABLE users ADD COLUMN vehicle_registration VARCHAR(50);
         EXCEPTION
@@ -335,6 +347,24 @@ const createTables = async () => {
         
         BEGIN
           ALTER TABLE orders ADD COLUMN received_at TIMESTAMP;
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN classified_at TIMESTAMP;
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN zone VARCHAR(20);
+        EXCEPTION
+          WHEN duplicate_column THEN NULL;
+        END;
+
+        BEGIN
+          ALTER TABLE orders ADD COLUMN recommended_vehicle VARCHAR(20);
         EXCEPTION
           WHEN duplicate_column THEN NULL;
         END;
