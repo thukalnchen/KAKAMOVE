@@ -11,6 +11,10 @@ import '../../common/notifications/notification_history_screen.dart';
 import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
 import 'lalamove_home_tab.dart';
+import '../../../widgets/finding_driver_home_banner.dart';
+
+Color _orderStatusColor(String? status) =>
+    OrderStatus.getStatusColor(OrderStatus.normalize(status));
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,6 +40,8 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserOrders();
       _loadNotifications();
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      Provider.of<OrderProvider>(context, listen: false).startOrdersWatch(token);
       _showPromoDialog();
     });
   }
@@ -60,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    Provider.of<OrderProvider>(context, listen: false).stopOrdersWatch();
     _pageController.dispose();
     super.dispose();
   }
@@ -77,6 +84,9 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _currentIndex = index;
     });
+    if (index == 1) {
+      _loadUserOrders();
+    }
     _pageController.animateToPage(
       index,
       duration: const Duration(milliseconds: 300),
@@ -87,14 +97,24 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        children: _screens,
+      body: Column(
+        children: [
+          const FindingDriverHomeBanner(),
+          Expanded(
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+                if (index == 1) {
+                  _loadUserOrders();
+                }
+              },
+              children: _screens,
+            ),
+          ),
+        ],
       ),
       floatingActionButton: _currentIndex == 0
           ? FloatingActionButton.extended(
@@ -458,12 +478,12 @@ class HomeTab extends StatelessWidget {
                           width: 50,
                           height: 50,
                           decoration: BoxDecoration(
-                            color: AppUtils.getStatusColor(order['status']).withOpacity(0.1),
+                            color: _orderStatusColor(order['status']).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             Icons.local_shipping_rounded,
-                            color: AppUtils.getStatusColor(order['status']),
+                            color: _orderStatusColor(order['status']),
                             size: 28,
                           ),
                         ),
@@ -502,11 +522,13 @@ class HomeTab extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppUtils.getStatusColor(order['status']),
+                                color: _orderStatusColor(order['status']),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                AppUtils.getStatusText(order['status']),
+                                OrderStatus.getDisplayName(
+                                  order['status']?.toString() ?? '',
+                                ),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,

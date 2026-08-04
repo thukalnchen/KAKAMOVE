@@ -2,6 +2,46 @@ const Joi = require('joi');
 const { pool } = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 
+const ORDER_TRACKING_LATERAL = `
+  LEFT JOIN LATERAL (
+    SELECT status, latitude, longitude, address
+    FROM delivery_tracking
+    WHERE order_id = o.id
+    ORDER BY created_at DESC
+    LIMIT 1
+  ) dt ON true
+`;
+
+const ORDER_SHIPPER_JOIN = `
+  LEFT JOIN users s ON s.id = o.shipper_id
+  LEFT JOIN shipper_profiles sp ON sp.user_id = s.id
+`;
+
+const mapCustomerOrderSummary = (order) => ({
+  id: order.id,
+  order_number: order.order_number,
+  restaurant_name: order.restaurant_name,
+  items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items,
+  total_amount: parseFloat(order.total_amount),
+  delivery_fee: parseFloat(order.delivery_fee),
+  status: order.status,
+  delivery_status: order.delivery_status,
+  pickup_address: order.pickup_address || order.pickup_location || order.restaurant_name || null,
+  delivery_address: order.delivery_address || order.delivery_location || null,
+  delivery_phone: order.delivery_phone,
+  notes: order.notes,
+  latitude: order.latitude ? parseFloat(order.latitude) : null,
+  longitude: order.longitude ? parseFloat(order.longitude) : null,
+  shipper_id: order.shipper_id || null,
+  driver_id: order.shipper_id || null,
+  driver_name: order.driver_name || null,
+  driver_phone: order.driver_phone || null,
+  driver_plate: order.driver_plate || null,
+  vehicle_type: order.vehicle_type || order.shipper_vehicle_type || null,
+  created_at: order.created_at,
+  updated_at: order.updated_at
+});
+
 // Validation schemas
 const createOrderSchema = Joi.object({
   restaurant_name: Joi.string().min(2).required(),
@@ -149,9 +189,15 @@ const getUserOrders = async (req, res) => {
     const offset = (page - 1) * limit;
 
     let query = `
-      SELECT o.*, dt.status as delivery_status, dt.latitude, dt.longitude
+      SELECT o.*,
+        dt.status as delivery_status, dt.latitude, dt.longitude,
+        s.full_name AS driver_name,
+        s.phone AS driver_phone,
+        COALESCE(s.vehicle_number, s.vehicle_registration, sp.vehicle_plate) AS driver_plate,
+        s.vehicle_type AS shipper_vehicle_type
       FROM orders o
-      LEFT JOIN delivery_tracking dt ON o.id = dt.order_id
+      ${ORDER_TRACKING_LATERAL}
+      ${ORDER_SHIPPER_JOIN}
       WHERE o.user_id = $1
     `;
     const queryParams = [req.user.id];
@@ -185,24 +231,7 @@ const getUserOrders = async (req, res) => {
     const countResult = await pool.query(countQuery, countParams);
     const totalOrders = parseInt(countResult.rows[0].count);
 
-    const orders = result.rows.map(order => ({
-      id: order.id,
-      order_number: order.order_number,
-      restaurant_name: order.restaurant_name,
-      items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items,
-      total_amount: parseFloat(order.total_amount),
-      delivery_fee: parseFloat(order.delivery_fee),
-      status: order.status,
-      delivery_status: order.delivery_status,
-      pickup_address: order.pickup_address,
-      delivery_address: order.delivery_address,
-      delivery_phone: order.delivery_phone,
-      notes: order.notes,
-      latitude: order.latitude ? parseFloat(order.latitude) : null,
-      longitude: order.longitude ? parseFloat(order.longitude) : null,
-      created_at: order.created_at,
-      updated_at: order.updated_at
-    }));
+    const orders = result.rows.map(mapCustomerOrderSummary);
 
     res.json({
       status: 'success',
@@ -234,9 +263,15 @@ const getOrderDetails = async (req, res) => {
 
     // Get order details
     const orderResult = await pool.query(
-      `SELECT o.*, dt.status as delivery_status, dt.latitude, dt.longitude, dt.address as tracking_address
+      `SELECT o.*,
+        dt.status as delivery_status, dt.latitude, dt.longitude, dt.address as tracking_address,
+        s.full_name AS driver_name,
+        s.phone AS driver_phone,
+        COALESCE(s.vehicle_number, s.vehicle_registration, sp.vehicle_plate) AS driver_plate,
+        s.vehicle_type AS shipper_vehicle_type
        FROM orders o
-       LEFT JOIN delivery_tracking dt ON o.id = dt.order_id
+       ${ORDER_TRACKING_LATERAL}
+       ${ORDER_SHIPPER_JOIN}
        WHERE o.id = $1 AND o.user_id = $2`,
       [orderId, req.user.id]
     );
@@ -267,22 +302,8 @@ const getOrderDetails = async (req, res) => {
     );
 
     const orderDetails = {
-      id: order.id,
-      order_number: order.order_number,
-      restaurant_name: order.restaurant_name,
-      items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items,
-      total_amount: parseFloat(order.total_amount),
-      delivery_fee: parseFloat(order.delivery_fee),
-      status: order.status,
-      delivery_status: order.delivery_status,
-      delivery_address: order.delivery_address,
-      delivery_phone: order.delivery_phone,
-      notes: order.notes,
-      latitude: order.latitude ? parseFloat(order.latitude) : null,
-      longitude: order.longitude ? parseFloat(order.longitude) : null,
+      ...mapCustomerOrderSummary(order),
       tracking_address: order.tracking_address,
-      created_at: order.created_at,
-      updated_at: order.updated_at,
       status_history: historyResult.rows.map(history => ({
         status: history.status,
         notes: history.notes,

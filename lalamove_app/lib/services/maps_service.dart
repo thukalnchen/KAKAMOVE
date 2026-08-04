@@ -357,6 +357,11 @@ class PriceCalculationService {
     'truck_2000_3h': 18500,
     'truck_2500_3h': 21000,
     'truck_3500_3h': 25000,
+    // Di chuyển (chở khách)
+    'ride_motorbike': 6000,
+    'ride_scooter': 6500,
+    'ride_car4': 15000,
+    'ride_van7': 18000,
   };
 
   // Giá tối thiểu (VND) — với các xe "Trọn Gói 3H", đây là giá trọn gói cố
@@ -397,6 +402,11 @@ class PriceCalculationService {
     'truck_2000_3h': 520000,
     'truck_2500_3h': 580000,
     'truck_3500_3h': 650000,
+    // Di chuyển (chở khách)
+    'ride_motorbike': 20000,
+    'ride_scooter': 22000,
+    'ride_car4': 45000,
+    'ride_van7': 55000,
   };
 
   static Map<String, dynamic> calculatePrice({

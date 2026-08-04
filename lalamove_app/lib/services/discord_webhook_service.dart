@@ -9,14 +9,15 @@ class DiscordWebhookService {
   // Discord webhook URL
   // Paste your webhook here (Discord → Channel → Integrations → Webhooks).
   // Leave placeholder to disable Discord notifications.
-  static const String _webhookUrl = 'YOUR_DISCORD_WEBHOOK_URL_HERE';
-  
+  static const String _webhookUrl =
+      'https://discord.com/api/webhooks/1442900676475617292/dnEzdugIyfP2LMwNo0eKFXFp5RtNMMwI4cH0d1LbdK0i8mFJJMOL9HHXBSrlt02QiwsG';
+
   // Enable/disable Discord notifications
   static const bool _enabled = true;
-  
+
   // Discord embed color codes
-  static const int _colorNew = 0x3498db;      // Blue - New order
-  static const int _colorPending = 0xf39c12;  // Orange - Pending
+  static const int _colorNew = 0x3498db; // Blue - New order
+  static const int _colorPending = 0xf39c12; // Orange - Pending
   static const int _colorInProgress = 0x9b59b6; // Purple - In progress
   static const int _colorCompleted = 0x2ecc71; // Green - Completed
   static const int _colorCancelled = 0xe74c3c; // Red - Cancelled
@@ -56,11 +57,7 @@ class DiscordWebhookService {
             'value': deliveryAddress,
             'inline': false,
           },
-          {
-            'name': '📱 Số điện thoại',
-            'value': customerPhone,
-            'inline': true,
-          },
+          {'name': '📱 Số điện thoại', 'value': customerPhone, 'inline': true},
           {
             'name': '📦 Số kiện hàng',
             'value': '$itemCount kiện',
@@ -77,15 +74,9 @@ class DiscordWebhookService {
             'inline': false,
           },
           if (notes != null && notes.isNotEmpty)
-            {
-              'name': '📝 Ghi chú',
-              'value': notes,
-              'inline': false,
-            },
+            {'name': '📝 Ghi chú', 'value': notes, 'inline': false},
         ],
-        'footer': {
-          'text': 'Lalamove Delivery System',
-        },
+        'footer': {'text': 'Lalamove Delivery System'},
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
 
@@ -132,21 +123,11 @@ class DiscordWebhookService {
             'inline': false,
           },
           if (updatedBy != null)
-            {
-              'name': '👤 Cập nhật bởi',
-              'value': updatedBy,
-              'inline': true,
-            },
+            {'name': '👤 Cập nhật bởi', 'value': updatedBy, 'inline': true},
           if (notes != null && notes.isNotEmpty)
-            {
-              'name': '📝 Ghi chú',
-              'value': notes,
-              'inline': false,
-            },
+            {'name': '📝 Ghi chú', 'value': notes, 'inline': false},
         ],
-        'footer': {
-          'text': 'Lalamove Delivery System',
-        },
+        'footer': {'text': 'Lalamove Delivery System'},
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
 
@@ -158,7 +139,9 @@ class DiscordWebhookService {
   }
 
   /// Send webhook without image
-  static Future<bool> _sendWebhook({required Map<String, dynamic> embed}) async {
+  static Future<bool> _sendWebhook({
+    required Map<String, dynamic> embed,
+  }) async {
     try {
       final response = await http.post(
         Uri.parse(_webhookUrl),
@@ -166,7 +149,8 @@ class DiscordWebhookService {
         body: json.encode({
           'embeds': [embed],
           'username': 'Lalamove Bot',
-          'avatar_url': 'https://cdn-icons-png.flaticon.com/512/3081/3081559.png',
+          'avatar_url':
+              'https://cdn-icons-png.flaticon.com/512/3081/3081559.png',
         }),
       );
 
@@ -199,10 +183,8 @@ class DiscordWebhookService {
         'embeds': [
           {
             ...embed,
-            'image': {
-              'url': 'attachment://$filename',
-            },
-          }
+            'image': {'url': 'attachment://$filename'},
+          },
         ],
         'username': 'Lalamove Bot',
         'avatar_url': 'https://cdn-icons-png.flaticon.com/512/3081/3081559.png',
@@ -211,11 +193,9 @@ class DiscordWebhookService {
       request.fields['payload_json'] = payload;
 
       // Add QR code image
-      request.files.add(http.MultipartFile.fromBytes(
-        'file',
-        imageBytes,
-        filename: filename,
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes('file', imageBytes, filename: filename),
+      );
 
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
@@ -298,9 +278,7 @@ class DiscordWebhookService {
             'inline': true,
           },
         ],
-        'footer': {
-          'text': 'Lalamove Delivery System',
-        },
+        'footer': {'text': 'Lalamove Delivery System'},
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
 

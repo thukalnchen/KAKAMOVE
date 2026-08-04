@@ -128,20 +128,13 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
       if (mounted) {
         if (success) {
           print('✅ _submitOrder: Order created successfully!');
-          
-          // Reload orders
-          await orderProvider.getOrders(token: authProvider.token);
-          
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                tr(context, 'Đặt hàng thành công!', 'Order placed successfully!'),
-              ),
-              backgroundColor: AppColors.success,
-            ),
+
+          await orderProvider.showFindingDriverAfterOrder(
+            token: authProvider.token,
           );
-          
-          // Navigate back to home
+
+          if (!mounted) return;
+
           Navigator.of(context).popUntil((route) => route.isFirst);
         } else {
           print('❌ _submitOrder: Order creation failed');

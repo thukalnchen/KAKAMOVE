@@ -1340,12 +1340,26 @@ class _LalamoveHomeTabState extends State<LalamoveHomeTab>
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
-        final selectedName = vehicleLabel.replaceAll('\n', ' ');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr(context, 'Đã chọn: $selectedName', 'Selected: $selectedName')),
-            backgroundColor: AppColors.primary,
-            duration: const Duration(seconds: 1),
+        if (_pickupLocation == null || _dropoffLocation == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(tr(context,
+                  'Vui lòng chọn điểm đón và điểm đến',
+                  'Please select pickup and destination')),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VehicleSelectionScreen(
+              vehicle: vehicle.toVehicleType(),
+              pickupLocation: _pickupLocation!,
+              dropoffLocation: _dropoffLocation!,
+            ),
           ),
         );
       },

@@ -1,20 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'dart:async';
 import 'dart:convert';
 import '../utils/constants.dart';
 import '../services/qr_service.dart';
 import '../services/discord_webhook_service.dart';
 import '../services/session_manager.dart';
 
+class FindingDriverBannerState {
+  final int orderId;
+  final String? orderNumber;
+
+  FindingDriverBannerState({
+    required this.orderId,
+    this.orderNumber,
+  });
+}
+
 class OrderProvider with ChangeNotifier {
   bool _isLoading = false;
   List<Map<String, dynamic>> _orders = [];
   Map<String, dynamic>? _currentOrder;
+  Map<String, dynamic>? _lastCreatedOrder;
+  FindingDriverBannerState? _findingDriverBanner;
+  Timer? _findingDriverPollTimer;
   String? _error;
   
   bool get isLoading => _isLoading;
   List<Map<String, dynamic>> get orders => _orders;
   Map<String, dynamic>? get currentOrder => _currentOrder;
+  Map<String, dynamic>? get lastCreatedOrder => _lastCreatedOrder;
+  FindingDriverBannerState? get findingDriverBanner => _findingDriverBanner;
   String? get error => _error;
   
   Future<bool> createOrder({
@@ -64,16 +80,17 @@ class OrderProvider with ChangeNotifier {
         final data = json.decode(response.body);
         print('✅ createOrder: Success!');
         if (data['status'] == 'success') {
-          // Get created order ID from response - handle both number and string
           final createdOrder = data['data'];
           int? orderId;
           
           // Try to parse order ID safely
           try {
-            if (createdOrder['id'] != null) {
-              orderId = int.parse(createdOrder['id'].toString());
-            } else if (createdOrder['order'] != null && createdOrder['order']['id'] != null) {
-              orderId = int.parse(createdOrder['order']['id'].toString());
+            if (createdOrder['order'] != null) {
+              _lastCreatedOrder = Map<String, dynamic>.from(createdOrder['order']);
+              orderId = int.parse(_lastCreatedOrder!['id'].toString());
+            } else if (createdOrder['id'] != null) {
+              _lastCreatedOrder = Map<String, dynamic>.from(createdOrder);
+              orderId = int.parse(_lastCreatedOrder!['id'].toString());
             }
           } catch (e) {
             print('⚠️ Could not parse order ID: $e');
@@ -139,18 +156,24 @@ class OrderProvider with ChangeNotifier {
     return false;
   }
   
-  Future<bool> getOrders({String? token, String? status}) async {
+  Future<bool> getOrders({
+    String? token,
+    String? status,
+    bool silent = false,
+  }) async {
     if (token == null) {
       print('❌ getOrders: Token is null');
       return false;
     }
     
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    if (!silent) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
     
     try {
-      String url = '${AppConstants.apiBaseUrl}${AppConstants.ordersEndpoint}';
+      String url = '${AppConstants.apiBaseUrl}${AppConstants.ordersEndpoint}?limit=100';
       if (status != null) {
         url += '?status=$status';
       }
@@ -173,7 +196,9 @@ class OrderProvider with ChangeNotifier {
         if (data['status'] == 'success') {
           _orders = List<Map<String, dynamic>>.from(data['data']['orders']);
           print('✅ getOrders: Loaded ${_orders.length} orders');
-          _isLoading = false;
+          if (!silent) {
+            _isLoading = false;
+          }
           notifyListeners();
           return true;
         } else {
@@ -194,11 +219,87 @@ class OrderProvider with ChangeNotifier {
       print('❌ getOrders: Exception - $_error');
     }
     
-    _isLoading = false;
+    if (!silent) {
+      _isLoading = false;
+    }
     notifyListeners();
     return false;
   }
   
+  Timer? _ordersWatchTimer;
+  int? _switchToCompletedTabToken;
+
+  /// Báo OrdersScreen chuyển sang tab "Đã hoàn thành" (rồi reset).
+  int? consumeCompletedTabSwitch() {
+    final token = _switchToCompletedTabToken;
+    _switchToCompletedTabToken = null;
+    return token;
+  }
+
+  void startOrdersWatch(String? token) {
+    _ordersWatchTimer?.cancel();
+    if (token == null) return;
+
+    _pollOrdersForUpdates(token);
+    _ordersWatchTimer = Timer.periodic(
+      const Duration(seconds: 6),
+      (_) => _pollOrdersForUpdates(token),
+    );
+  }
+
+  void stopOrdersWatch() {
+    _ordersWatchTimer?.cancel();
+    _ordersWatchTimer = null;
+  }
+
+  Future<void> _pollOrdersForUpdates(String token) async {
+    final previousStatuses = <int, String>{};
+    for (final order in _orders) {
+      final id = int.tryParse(order['id']?.toString() ?? '');
+      if (id == null) continue;
+      previousStatuses[id] = OrderStatus.normalize(order['status']?.toString());
+    }
+
+    final ok = await getOrders(token: token, silent: true);
+    if (!ok) return;
+
+    for (final entry in previousStatuses.entries) {
+      Map<String, dynamic>? updated;
+      for (final order in _orders) {
+        if (int.tryParse(order['id']?.toString() ?? '') == entry.key) {
+          updated = order;
+          break;
+        }
+      }
+      if (updated == null) continue;
+
+      final oldStatus = entry.value;
+      final newStatus = OrderStatus.normalize(updated['status']?.toString());
+      if (OrderStatus.isActive(oldStatus) && OrderStatus.isCompleted(newStatus)) {
+        _notifyOrderDelivered(updated);
+      }
+    }
+  }
+
+  final Set<int> _deliveredNotifiedIds = {};
+
+  void _notifyOrderDelivered(Map<String, dynamic> order) {
+    final id = int.tryParse(order['id']?.toString() ?? '');
+    if (id != null) {
+      if (_deliveredNotifiedIds.contains(id)) return;
+      _deliveredNotifiedIds.add(id);
+    }
+    final code = order['order_number']?.toString() ??
+        'ĐH-${order['id']?.toString() ?? ''}';
+    SessionManager.showSnackBar(
+      message: 'Giao hàng thành công! Đơn $code đã chuyển sang tab Đã hoàn thành.',
+      backgroundColor: AppColors.success,
+      duration: const Duration(seconds: 5),
+    );
+    _switchToCompletedTabToken = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+  }
+
   Future<bool> getOrderDetails(int orderId, String token) async {
     _isLoading = true;
     _error = null;
@@ -375,5 +476,110 @@ class OrderProvider with ChangeNotifier {
   void clearCurrentOrder() {
     _currentOrder = null;
     notifyListeners();
+  }
+
+  /// Hiển thị banner "Đang tìm tài xế" trên trang chủ — tắt khi có tài xế.
+  void startFindingDriverBanner({
+    required int orderId,
+    String? orderNumber,
+    String? token,
+  }) {
+    _findingDriverPollTimer?.cancel();
+
+    _findingDriverBanner = FindingDriverBannerState(
+      orderId: orderId,
+      orderNumber: orderNumber,
+    );
+    notifyListeners();
+
+    if (token != null) {
+      _pollFindingDriverStatus(orderId, token);
+      _findingDriverPollTimer = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _pollFindingDriverStatus(orderId, token),
+      );
+    }
+  }
+
+  Future<void> _pollFindingDriverStatus(int orderId, String token) async {
+    if (_findingDriverBanner == null) return;
+
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConstants.apiBaseUrl}${AppConstants.ordersEndpoint}/$orderId'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode != 200) return;
+
+      final data = json.decode(response.body);
+      if (data['status'] != 'success') return;
+
+      final order = data['data']['order'] as Map<String, dynamic>?;
+      if (order == null || _findingDriverBanner == null) return;
+
+      final hasDriver = order['shipper_id'] != null ||
+          order['driver_id'] != null ||
+          order['driver_name'] != null;
+      final status = OrderStatus.normalize(order['status']?.toString());
+      final assigned = hasDriver ||
+          status == OrderStatus.assignedToDriver ||
+          status == OrderStatus.inTransit ||
+          status == 'delivering';
+
+      if (assigned) {
+        final driverName = order['driver_name']?.toString();
+        await getOrders(token: token);
+        _notifyDriverFound(driverName);
+        dismissFindingDriverBanner();
+      }
+    } catch (_) {
+      // Giữ banner, thử lại ở lần poll sau.
+    }
+  }
+
+  void dismissFindingDriverBanner() {
+    _findingDriverPollTimer?.cancel();
+    _findingDriverBanner = null;
+    notifyListeners();
+  }
+
+  void _notifyDriverFound(String? driverName) {
+    final message = driverName != null && driverName.trim().isNotEmpty
+        ? 'Tìm tài xế thành công! Tài xế: $driverName'
+        : 'Tìm tài xế thành công!';
+    SessionManager.showSnackBar(
+      message: message,
+      backgroundColor: AppColors.success,
+      duration: const Duration(seconds: 4),
+    );
+  }
+
+  /// Bật banner sau khi đặt hàng (fallback lấy id đơn mới nhất nếu cần).
+  Future<void> showFindingDriverAfterOrder({required String? token}) async {
+    if (token != null) {
+      await getOrders(token: token);
+    }
+
+    int? orderId;
+    if (_lastCreatedOrder != null) {
+      orderId = int.tryParse(_lastCreatedOrder!['id']?.toString() ?? '');
+    }
+    if (orderId == null && _orders.isNotEmpty) {
+      orderId = int.tryParse(_orders.first['id']?.toString() ?? '');
+    }
+    if (orderId == null) return;
+
+    startFindingDriverBanner(
+      orderId: orderId,
+      token: token,
+    );
+  }
+
+  @override
+  void dispose() {
+    _findingDriverPollTimer?.cancel();
+    _ordersWatchTimer?.cancel();
+    super.dispose();
   }
 }

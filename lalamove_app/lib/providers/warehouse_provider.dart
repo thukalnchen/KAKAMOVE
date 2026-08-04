@@ -8,6 +8,9 @@ class WarehouseProvider with ChangeNotifier {
   List<Order> _receivedOrders = []; // Đã nhận tại kho
   List<Order> _classifiedOrders = []; // Đã phân loại
   List<Order> _readyOrders = []; // Sẵn sàng giao
+  List<Order> _assignedOrders = []; // Đã phân tài xế
+  List<Order> _inTransitOrders = []; // Đang giao
+  List<Order> _deliveredOrders = []; // Đã giao
   
   Order? _currentOrder;
   bool _isLoading = false;
@@ -17,6 +20,9 @@ class WarehouseProvider with ChangeNotifier {
   List<Order> get receivedOrders => _receivedOrders;
   List<Order> get classifiedOrders => _classifiedOrders;
   List<Order> get readyOrders => _readyOrders;
+  List<Order> get assignedOrders => _assignedOrders;
+  List<Order> get inTransitOrders => _inTransitOrders;
+  List<Order> get deliveredOrders => _deliveredOrders;
   Order? get currentOrder => _currentOrder;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -48,12 +54,18 @@ class WarehouseProvider with ChangeNotifier {
         _receivedOrders = allOrders.where((o) => o.status == OrderStatus.receivedAtWarehouse).toList();
         _classifiedOrders = allOrders.where((o) => o.status == OrderStatus.classified).toList();
         _readyOrders = allOrders.where((o) => o.status == OrderStatus.readyForPickup).toList();
+        _assignedOrders = allOrders.where((o) => o.status == OrderStatus.assignedToDriver).toList();
+        _inTransitOrders = allOrders.where((o) => o.status == OrderStatus.inTransit).toList();
+        _deliveredOrders = allOrders.where((o) => o.status == OrderStatus.delivered).toList();
 
         print('✅ loadOrders: Orders classified:');
         print('   Pending: ${_pendingOrders.length}');
         print('   Received: ${_receivedOrders.length}');
         print('   Classified: ${_classifiedOrders.length}');
         print('   Ready: ${_readyOrders.length}');
+        print('   Assigned: ${_assignedOrders.length}');
+        print('   In transit: ${_inTransitOrders.length}');
+        print('   Delivered: ${_deliveredOrders.length}');
 
         _isLoading = false;
         notifyListeners();
@@ -285,6 +297,9 @@ class WarehouseProvider with ChangeNotifier {
     _receivedOrders.removeWhere((o) => o.id == orderId);
     _classifiedOrders.removeWhere((o) => o.id == orderId);
     _readyOrders.removeWhere((o) => o.id == orderId);
+    _assignedOrders.removeWhere((o) => o.id == orderId);
+    _inTransitOrders.removeWhere((o) => o.id == orderId);
+    _deliveredOrders.removeWhere((o) => o.id == orderId);
     
     // Add to appropriate list
     switch (updatedOrder.status) {
@@ -300,12 +315,29 @@ class WarehouseProvider with ChangeNotifier {
       case OrderStatus.readyForPickup:
         _readyOrders.add(updatedOrder);
         break;
+      case OrderStatus.assignedToDriver:
+        _assignedOrders.add(updatedOrder);
+        break;
+      case OrderStatus.inTransit:
+        _inTransitOrders.add(updatedOrder);
+        break;
+      case OrderStatus.delivered:
+        _deliveredOrders.add(updatedOrder);
+        break;
     }
   }
 
   // Get order by ID
   Order? getOrderById(String orderId) {
-    final allOrders = [..._pendingOrders, ..._receivedOrders, ..._classifiedOrders, ..._readyOrders];
+    final allOrders = [
+      ..._pendingOrders,
+      ..._receivedOrders,
+      ..._classifiedOrders,
+      ..._readyOrders,
+      ..._assignedOrders,
+      ..._inTransitOrders,
+      ..._deliveredOrders,
+    ];
     try {
       return allOrders.firstWhere((o) => o.id == orderId);
     } catch (e) {
@@ -331,6 +363,9 @@ class WarehouseProvider with ChangeNotifier {
     _receivedOrders.clear();
     _classifiedOrders.clear();
     _readyOrders.clear();
+    _assignedOrders.clear();
+    _inTransitOrders.clear();
+    _deliveredOrders.clear();
     _currentOrder = null;
     _errorMessage = null;
     notifyListeners();

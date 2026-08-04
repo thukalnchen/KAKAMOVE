@@ -384,18 +384,31 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
           ),
           const SizedBox(height: 16),
           
-          _buildSpecRow(
-            Icons.straighten,
-            tr(context, 'Kích thước', 'Dimensions'),
-            widget.vehicle.displayDimensions(context),
-          ),
-          const SizedBox(height: 12),
-          
-          _buildSpecRow(
-            Icons.scale,
-            tr(context, 'Trọng lượng', 'Weight'),
-            widget.vehicle.displayMaxWeight(context),
-          ),
+          if (widget.vehicle.isPassengerRide) ...[
+            _buildSpecRow(
+              Icons.event_seat,
+              tr(context, 'Số chỗ', 'Seats'),
+              widget.vehicle.displayDimensions(context),
+            ),
+            const SizedBox(height: 12),
+            _buildSpecRow(
+              Icons.check_circle_outline,
+              tr(context, 'Trạng thái', 'Status'),
+              widget.vehicle.displayAvailability(context),
+            ),
+          ] else ...[
+            _buildSpecRow(
+              Icons.straighten,
+              tr(context, 'Kích thước', 'Dimensions'),
+              widget.vehicle.displayDimensions(context),
+            ),
+            const SizedBox(height: 12),
+            _buildSpecRow(
+              Icons.scale,
+              tr(context, 'Trọng lượng', 'Weight'),
+              widget.vehicle.displayMaxWeight(context),
+            ),
+          ],
         ],
       ),
     );

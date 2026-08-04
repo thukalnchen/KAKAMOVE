@@ -321,6 +321,20 @@ const updateOrderStatus = async (req, res) => {
       [normalizedStatus, shipperId, id],
     );
 
+    const trackingExists = await client.query(
+      'SELECT id FROM delivery_tracking WHERE order_id = $1 LIMIT 1',
+      [id],
+    );
+    if (trackingExists.rows.length === 0) {
+      await client.query(
+        `
+          INSERT INTO delivery_tracking (order_id, status, shipper_id)
+          VALUES ($1, $2, $3)
+        `,
+        [id, normalizedStatus, shipperId],
+      );
+    }
+
     await client.query('COMMIT');
 
     // Notify customer

@@ -11,6 +11,7 @@ class VehicleType {
   final String maxWeight;
   final String availability;
   final bool isPackage; // Trọn Gói 3H
+  final bool isPassengerRide;
   final List<AdditionalService> additionalServices;
 
   VehicleType({
@@ -22,10 +23,16 @@ class VehicleType {
     required this.maxWeight,
     required this.availability,
     this.isPackage = false,
+    this.isPassengerRide = false,
     this.additionalServices = const [],
   });
 
   IconData get icon {
+    if (id.startsWith('ride_motorbike') || id.startsWith('ride_scooter')) {
+      return Icons.two_wheeler_rounded;
+    }
+    if (id.startsWith('ride_car')) return Icons.directions_car_filled_rounded;
+    if (id.startsWith('ride_van')) return Icons.airport_shuttle_rounded;
     if (id.startsWith('motorcycle')) return Icons.two_wheeler_rounded;
     if (id.startsWith('van')) return Icons.airport_shuttle_rounded;
     if (id == 'pickup') return Icons.directions_car_filled_rounded;
@@ -33,6 +40,7 @@ class VehicleType {
   }
 
   Color get iconColor {
+    if (id.startsWith('ride_')) return const Color(0xFFFF7A00);
     if (id.startsWith('motorcycle')) return const Color(0xFFFF7A00);
     if (id.startsWith('van')) return const Color(0xFF1E88E5);
     if (id == 'pickup') return const Color(0xFF00897B);
@@ -51,7 +59,9 @@ class VehicleType {
   String displayDimensions(BuildContext context) => tr(
         context,
         dimensions,
-        dimensions.replaceAll('Mét', 'm').replaceAll('mét', 'm'),
+        VehicleData.englishPhrase(dimensions)
+            .replaceAll('Mét', 'm')
+            .replaceAll('mét', 'm'),
       );
 
   String displayMaxWeight(BuildContext context) => tr(
@@ -109,6 +119,14 @@ class VehicleData {
     'Phù hợp hàng cồng kềnh, không sợ mưa nắng':
         'Suitable for bulky items, weather-protected',
     'Thuê xe theo giờ, tối thiểu 3 giờ': 'Hourly rental, 3-hour minimum',
+    'Di chuyển nhanh, linh hoạt trong thành phố':
+        'Fast and flexible city travel',
+    'Thoải mái, an toàn với xe tay ga': 'Comfortable and safe scooter ride',
+    'Sedan 4 chỗ, điều hoà, tiện nghi': '4-seat sedan with A/C and comfort',
+    'MPV 7 chỗ, rộng rãi cho nhóm': 'Spacious 7-seat MPV for groups',
+    '1 khách': '1 passenger',
+    '3 khách': '3 passengers',
+    '6 khách': '6 passengers',
   };
 
   static String englishPhrase(String vi) => englishPhrases[vi] ?? vi;
@@ -142,6 +160,10 @@ class VehicleData {
     'truck_2000_3h': 'Truck 2000 kg\n3H Package',
     'truck_2500_3h': 'Truck 2500 kg\n3H Package',
     'truck_3500_3h': 'Truck 3500 kg\n3H Package',
+    'ride_motorbike': 'Motorcycle (Passenger)',
+    'ride_scooter': 'Scooter (Passenger)',
+    'ride_car4': '4-Seat Car',
+    'ride_van7': '7-Seat Car',
   };
 
   // ── Dịch vụ phụ trợ dùng chung ──────────────────────────────────────────────

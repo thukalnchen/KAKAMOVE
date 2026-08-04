@@ -127,22 +127,23 @@ class _SplashScreenState extends State<SplashScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          FadeTransition(
-            opacity: _imageOpacity,
-            child: ScaleTransition(
-              scale: _imageScale,
-              child: Image.asset(
-                _splashAsset,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (_, __, ___) => const ColoredBox(
-                  color: Colors.white,
-                  child: Center(
-                    child: Icon(
-                      Icons.image_not_supported_outlined,
-                      size: 48,
-                      color: AppColors.grey,
+          Positioned.fill(
+            child: FadeTransition(
+              opacity: _imageOpacity,
+              child: ScaleTransition(
+                scale: _imageScale,
+                child: Image.asset(
+                  _splashAsset,
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.42),
+                  errorBuilder: (_, __, ___) => const ColoredBox(
+                    color: Colors.white,
+                    child: Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 48,
+                        color: AppColors.grey,
+                      ),
                     ),
                   ),
                 ),

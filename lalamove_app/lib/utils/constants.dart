@@ -13,9 +13,10 @@ class AppConfig {
   
   // 🔧 CONFIGURATION - Change these based on your setup
   static const Environment currentEnv = Environment.development;
-  static const String laptopIp = '172.20.10.9'; // Your laptop IP (run "ipconfig")
-  // false = Android Emulator (dùng 10.0.2.2), true = điện thoại thật (dùng laptopIp)
-  static const bool usePhysicalDevice = false;
+  // Chạy "ipconfig" trên Windows, lấy IPv4 của Wi-Fi (vd: 192.168.1.51)
+  static const String laptopIp = '192.168.1.51';
+  // false = Android Emulator (10.0.2.2), true = điện thoại thật (laptopIp)
+  static const bool usePhysicalDevice = true;
   
   // 🎯 Auto-detect device type
   static DeviceType get deviceType {
@@ -419,9 +420,65 @@ class OrderStatus {
   static const String failedDelivery = 'failed_delivery';
   static const String returning = 'returning';
   static const String returned = 'returned';
+
+  /// Chuẩn hoá status từ backend (snake_case, lowercase).
+  static String normalize(String? status) {
+    if (status == null || status.isEmpty) return '';
+    final s = status.toLowerCase().trim().replaceAll('-', '_');
+    switch (s) {
+      case 'delivering':
+      case 'shipped':
+      case 'processing':
+        return inTransit;
+      case 'delivered_success':
+      case 'completed':
+        return delivered;
+      case 'canceled':
+        return cancelled;
+      default:
+        return s;
+    }
+  }
+
+  static const List<String> activeStatuses = [
+    pending,
+    'confirmed',
+    'accepted',
+    'processing',
+    'shipped',
+    inTransit,
+    'picking_up',
+    'delivering',
+    receivedAtWarehouse,
+    classified,
+    readyForPickup,
+    assignedToDriver,
+  ];
+
+  static const List<String> completedStatuses = [
+    delivered,
+    'completed',
+    returned,
+  ];
+
+  static const List<String> cancelledStatuses = [
+    cancelled,
+    'rejected',
+    failedDelivery,
+    returning,
+  ];
+
+  static bool isActive(String? status) =>
+      activeStatuses.contains(normalize(status));
+
+  static bool isCompleted(String? status) =>
+      completedStatuses.contains(normalize(status));
+
+  static bool isCancelled(String? status) =>
+      cancelledStatuses.contains(normalize(status));
   
   static String getDisplayName(String status) {
-    switch (status) {
+    switch (normalize(status)) {
       case pending:
         return 'Chờ xử lý';
       case receivedAtWarehouse:
@@ -431,9 +488,17 @@ class OrderStatus {
       case readyForPickup:
         return 'Sẵn sàng giao';
       case assignedToDriver:
-        return 'Đã phân tài xế';
+        return 'Tài xế đang tới';
+      case 'confirmed':
+      case 'accepted':
+        return 'Đã xác nhận';
+      case 'processing':
+        return 'Đang xử lý';
       case inTransit:
-        return 'Đang giao';
+      case 'delivering':
+      case 'picked_up':
+      case 'in_delivery':
+        return 'Đang giao hàng';
       case delivered:
         return 'Đã giao';
       case cancelled:
@@ -453,7 +518,7 @@ class OrderStatus {
   static String getStatusName(String status) => getDisplayName(status);
   
   static Color getStatusColor(String status) {
-    switch (status) {
+    switch (normalize(status)) {
       case pending:
         return AppColors.warning;
       case receivedAtWarehouse:
@@ -462,7 +527,11 @@ class OrderStatus {
       case readyForPickup:
         return Colors.purple;
       case assignedToDriver:
+        return AppColors.info;
       case inTransit:
+      case 'delivering':
+      case 'picked_up':
+      case 'in_delivery':
         return AppColors.primary;
       case delivered:
         return AppColors.success;

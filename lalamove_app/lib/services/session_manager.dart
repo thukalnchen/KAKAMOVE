@@ -9,11 +9,28 @@ import '../utils/constants.dart';
 class SessionManager {
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
+  static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
 
   static bool _isHandling = false;
 
   static bool isAuthError(int statusCode) =>
       statusCode == 401 || statusCode == 403;
+
+  static void showSnackBar({
+    required String message,
+    Color backgroundColor = AppColors.primary,
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: backgroundColor,
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   static Future<void> handleSessionExpired() async {
     if (_isHandling) return;
@@ -24,21 +41,17 @@ class SessionManager {
       await prefs.remove(StorageKeys.tokenKey);
       await prefs.remove(StorageKeys.userKey);
 
+      scaffoldMessengerKey.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+
       final navigator = navigatorKey.currentState;
-      if (navigator == null) return;
-
-      final overlayContext = navigator.overlay?.context;
-      if (overlayContext != null) {
-        // ignore: use_build_context_synchronously
-        ScaffoldMessenger.of(overlayContext).showSnackBar(
-          const SnackBar(
-            content: Text('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại'),
-            backgroundColor: AppColors.warning,
-          ),
-        );
+      if (navigator != null) {
+        navigator.pushNamedAndRemoveUntil('/login', (route) => false);
       }
-
-      navigator.pushNamedAndRemoveUntil('/login', (route) => false);
     } finally {
       _isHandling = false;
     }

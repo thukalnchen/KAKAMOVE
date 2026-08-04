@@ -7,8 +7,10 @@ const { logActivity } = require('../middleware/logging');
 const { sendEmail } = require('../services/emailService');
 
 // Validation schemas
+const emailField = Joi.string().email({ tlds: { allow: false } });
+
 const registerSchema = Joi.object({
-  email: Joi.string().email().required(),
+  email: emailField.required(),
   password: Joi.string().min(6).required(),
   full_name: Joi.string().min(2).required(),
   phone: Joi.string().optional(),
@@ -16,7 +18,7 @@ const registerSchema = Joi.object({
 });
 
 const shipperRegisterSchema = Joi.object({
-  email: Joi.string().email().required(),
+  email: emailField.required(),
   password: Joi.string().min(6).required(),
   full_name: Joi.string().min(2).required(),
   phone: Joi.string().pattern(/^[0-9]{9,11}$/).required(),
@@ -29,7 +31,7 @@ const shipperRegisterSchema = Joi.object({
 });
 
 const loginSchema = Joi.object({
-  email: Joi.string().email().required(),
+  email: emailField.required(),
   password: Joi.string().required(),
   role: Joi.string().valid('customer', 'shipper', 'intake_staff', 'admin').optional()
 });

@@ -120,17 +120,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     );
 
     if (success) {
-      Fluttertoast.showToast(
-        msg: 'Tạo đơn hàng thành công',
-        backgroundColor: AppColors.success,
-        textColor: Colors.white,
-      );
-      
-      // Reload orders sau khi tạo thành công
-      await orderProvider.getOrders(token: authProvider.token);
-      
       if (!mounted) return;
-      Navigator.pop(context, true); // Return true to indicate success
+
+      await orderProvider.showFindingDriverAfterOrder(
+        token: authProvider.token,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
     } else {
       Fluttertoast.showToast(
         msg: orderProvider.error ?? 'Tạo đơn hàng thất bại',
