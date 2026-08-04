@@ -133,6 +133,8 @@ class _LalamoveOrderSummaryScreenState extends State<LalamoveOrderSummaryScreen>
             token: authProvider.token,
           );
 
+          if (!mounted) return;
+
           Navigator.of(context).popUntil((route) => route.isFirst);
         } else {
           print('❌ _submitOrder: Order creation failed');

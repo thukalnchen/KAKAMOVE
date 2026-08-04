@@ -126,6 +126,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         token: authProvider.token,
       );
 
+      if (!mounted) return;
+
       Navigator.pop(context, true);
     } else {
       Fluttertoast.showToast(
